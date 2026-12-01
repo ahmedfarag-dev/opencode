@@ -1,0 +1,190 @@
+diff --git a/packages/app/src/composer/routing.test.ts b/packages/app/src/composer/routing.test.ts
+new file mode 100644
+index 00000000..015c2a70
+--- /dev/null
++++ b/packages/app/src/composer/routing.test.ts
+@@ -0,0 +1,25 @@
++import { expect, test } from "bun:test"
++import { classify, routeModel } from "./routing"
++
++const strong = { agent: "build", model: { providerID: "a", modelID: "big" } }
++const cheap = { providerID: "b", modelID: "small" }
++
++test("classifies small requests as simple and risky ones as complex", () => {
++  expect(classify("fix typo in README")).toBe("simple")
++  expect(classify("explain what this function does")).toBe("simple")
++  expect(classify("refactor the auth module to use sessions")).toBe("complex")
++  expect(classify("/approve")).toBe("complex")
++  expect(classify("")).toBe("complex")
++  expect(classify("x".repeat(400))).toBe("complex")
++  expect(classify("a\nb\nc\nd\ne\nf")).toBe("complex")
++  expect(classify("```js\nfoo()\n```")).toBe("complex")
++})
++
++test("routes only when enabled, with a cheap model that exists", () => {
++  expect(routeModel(strong, "fix typo", { enabled: false, cheap })).toBe(strong)
++  expect(routeModel(strong, "fix typo", { enabled: true })).toBe(strong)
++  expect(routeModel(strong, "fix typo", { enabled: true, cheap }, () => false)).toBe(strong)
++  expect(routeModel(strong, "design a new database schema", { enabled: true, cheap })).toBe(strong)
++  expect(routeModel(strong, "fix typo", { enabled: true, cheap })).toEqual({ agent: "build", model: cheap })
++  expect(routeModel(undefined, "fix typo", { enabled: true, cheap })).toBeUndefined()
++})
+diff --git a/packages/app/src/composer/routing.ts b/packages/app/src/composer/routing.ts
+new file mode 100644
+index 00000000..45b82489
+--- /dev/null
++++ b/packages/app/src/composer/routing.ts
+@@ -0,0 +1,75 @@
++import { createSignal } from "solid-js"
++
++/** Opt-in, rule-based model routing: small, simple requests go to a cheaper model the person picked. */
++export type RouteModel = { providerID: string; modelID: string }
++export type RouteConfig = { enabled: boolean; cheap?: RouteModel }
++
++const KEY = "autoRouting"
++
++const HARD =
++  /\b(refactor|architect|architecture|design|migrate|migration|debug|investigate|optimi[sz]e|security|performance|implement|build|create|rewrite|integrate|concurren|race condition|why (does|is|do|are)|fix (the )?(bug|crash|failing))\b/i
++const SIMPLE =
++  /\b(typo|rename|comment|explain|what is|what does|where is|show me|list|format|lint|add (a )?(log|import)|bump|translate|summari[sz]e|docstring|spelling)\b/i
++
++/** "simple" only when the request is short, has no code-heavy shape and reads like a small task. Anything unsure is "complex". */
++export function classify(text: string): "simple" | "complex" {
++  const value = text.trim()
++
++  if (!value || value.startsWith("/")) return "complex"
++  if (value.length > 280 || value.split("\n").length > 4 || value.includes("```")) return "complex"
++  if (HARD.test(value)) return "complex"
++
++  return SIMPLE.test(value) || value.length <= 60 ? "simple" : "complex"
++}
++
++/** The model to use for this text: the cheap one for simple requests, otherwise what the person selected. */
++export function routeModel<T extends { model: RouteModel }>(
++  selection: T | undefined,
++  text: string,
++  config: RouteConfig,
++  exists: (model: RouteModel) => boolean = () => true,
++): T | undefined {
++  if (!selection || !config.enabled || !config.cheap) return selection
++  if (classify(text) !== "simple") return selection
++  if (!exists(config.cheap)) return selection
++
++  return { ...selection, model: { ...config.cheap } }
++}
++
++export function readRouting(): RouteConfig {
++  try {
++    const raw = globalThis.localStorage?.getItem(KEY)
++    const parsed = raw ? JSON.parse(raw) : undefined
++
++    if (
++      parsed &&
++      parsed.enabled === true &&
++      typeof parsed.cheap?.providerID === "string" &&
++      typeof parsed.cheap?.modelID === "string"
++    )
++      return { enabled: true, cheap: { providerID: parsed.cheap.providerID, modelID: parsed.cheap.modelID } }
++  } catch {
++    // Unreadable storage means routing stays off.
++  }
++
++  return { enabled: false }
++}
++
++const [config, setConfig] = createSignal<RouteConfig>(readRouting())
++
++export const routing = {
++  config,
++  /** Turning on makes the model selected right now the cheap one; turning off keeps nothing. */
++  toggle(current: RouteModel | undefined) {
++    const next: RouteConfig =
++      config().enabled || !current ? { enabled: false } : { enabled: true, cheap: { ...current } }
++
++    setConfig(next)
++
++    try {
++      globalThis.localStorage?.setItem(KEY, JSON.stringify(next))
++    } catch {
++      // Storage can be unavailable; routing still works for this session.
++    }
++  },
++}
+diff --git a/packages/app/src/composer/submit.ts b/packages/app/src/composer/submit.ts
+index 5fb6b49e..a58bbc5c 100644
+--- a/packages/app/src/composer/submit.ts
++++ b/packages/app/src/composer/submit.ts
+@@ -30,6 +30,7 @@ import {
+   type SubmitSnapshot,
+ } from "./machine"
+ import { retryFingerprint } from "./retry"
++import { routeModel, routing } from "./routing"
+ import {
+   SERVER_PROMPT_STATUS,
+   transitionPromptStatus,
+@@ -447,7 +448,8 @@ function snapshot(input: ComposerSubmitInput, alternate: boolean, first = false)
+     alternate,
+     delivery: queueFirst ? "queue" : (input.delivery?.(alternate) ?? "steer"),
+     first: queueFirst,
+-    selection: currentSelection(input),
++    selection:
++      mode === "normal" ? routeModel(currentSelection(input), text, routing.config()) : currentSelection(input),
+     loading: input.adapter.controls().model.loading,
+     retry: target.retry.current(),
+     id: SessionMessage.ID.create(),
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index 6f5868a6..d550ac9f 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -1460,6 +1460,10 @@ export const dict = {
+   "settings.providers.section.popular": "Popular providers",
+   "session.autoReview.on": "Auto review: on",
+   "session.autoReview.off": "Auto review: off",
++  "session.autoRouting.on": "Routing: simple tasks use {{model}}",
++  "session.autoRouting.off": "Routing: off",
++  "session.autoRouting.hint":
++    "Opt-in. Pick your cheap model, click here to use it for short, simple requests; then pick your main model for everything else. Click again to turn off.",
+   "session.autoReview.hint": "After the agent edits files, make it review its work and run the tests once",
+   "session.githubSync.sync": "Sync to GitHub",
+   "session.githubSync.pull": "Pull",
+diff --git a/packages/app/src/session/composer/region.tsx b/packages/app/src/session/composer/region.tsx
+index 860b23da..d6a90f17 100644
+--- a/packages/app/src/session/composer/region.tsx
++++ b/packages/app/src/session/composer/region.tsx
+@@ -47,6 +47,7 @@ import { SessionCostPill } from "./cost-pill"
+ import { sessionUsage } from "./usage"
+ import { AUTO_REVIEW_TEXT, needsAutoReview } from "./auto-review"
+ import { createAutoReviewSwitch } from "./auto-review-switch"
++import { routing } from "./routing"
+ import { githubSyncCommand, type GithubSyncKind } from "./github-sync"
+ import { SessionMessage } from "@opencode/schema/session-message"
+ import { sessionTodos, todoFinished } from "./todos"
+@@ -716,6 +717,28 @@ export function ActiveSessionComposerRegion(props: {
+             >
+               {language.t(autoReview.enabled() ? "session.autoReview.on" : "session.autoReview.off")}
+             </button>
++            <button
++              type="button"
++              data-component="auto-routing-switch"
++              onClick={() => {
++                const item = local.model.current()
++
++                routing.toggle(item && { providerID: item.provider.id, modelID: item.id })
++              }}
++              title={language.t("session.autoRouting.hint")}
++              style={{
++                "font-size": "12px",
++                padding: "2px 10px",
++                color: routing.config().enabled ? "var(--text-strong)" : "var(--text-weak)",
++                background: "none",
++                border: "none",
++                cursor: "pointer",
++              }}
++            >
++              {routing.config().enabled
++                ? language.t("session.autoRouting.on", { model: routing.config().cheap?.modelID ?? "" })
++                : language.t("session.autoRouting.off")}
++            </button>
+             <button
+               type="button"
+               data-component="github-sync"
