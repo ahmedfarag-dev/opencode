@@ -24,6 +24,22 @@ jobs:
           OPENCODE_CHANNEL: dev
           OPENCODE_TARGET: windows-x64
         run: bun run build
+      - name: Build CLI/server from this source
+        working-directory: packages/cli
+        env:
+          OPENCODE_CHANNEL: dev
+          OPENCODE_TARGET: windows-x64-baseline
+        run: bun run build
+      - name: Replace the downloaded upstream CLI with the one built here
+        working-directory: packages/desktop
+        shell: bash
+        run: |
+          BIN=$(find ../cli/dist -path "*windows-x64-baseline*" -name opencode.exe | head -1)
+          test -n "$BIN" || { echo "built CLI not found"; find ../cli/dist -maxdepth 3 | head -30; exit 1; }
+          cp "$BIN" resources/opencode-cli.exe
+          PKG="$(dirname "$(dirname "$BIN")")/package.json"
+          node -e "process.stdout.write(require('$PKG').version)" > resources/opencode-cli.version
+          ls -la resources
       - name: Package unsigned NSIS installer
         working-directory: packages/desktop
         env:
