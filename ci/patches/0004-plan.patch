@@ -1,0 +1,98 @@
+diff --git a/packages/app/src/composer/client-slash-command.test.ts b/packages/app/src/composer/client-slash-command.test.ts
+index ea6ecedd..6a677e9a 100644
+--- a/packages/app/src/composer/client-slash-command.test.ts
++++ b/packages/app/src/composer/client-slash-command.test.ts
+@@ -1,5 +1,5 @@
+ import { expect, test } from "bun:test"
+-import { parseClientSlashCommand } from "./client-slash-command"
++import { approvePlanMessage, parseApprovePlan, parseClientSlashCommand } from "./client-slash-command"
+ 
+ const options = [
+   { id: "btw.ask", trigger: "btw", arguments: true, type: "builtin" as const },
+@@ -18,3 +18,15 @@ test.each([
+ ])("parses $text as a client argument command", (row) => {
+   expect(parseClientSlashCommand(options, row.text)).toEqual(row.result)
+ })
++
++test("parses /approve with and without notes", () => {
++  expect(parseApprovePlan("/approve")).toEqual({ input: "" })
++  expect(parseApprovePlan("/approve skip step 3")).toEqual({ input: "skip step 3" })
++  expect(parseApprovePlan("/approved")).toBeUndefined()
++  expect(parseApprovePlan("approve")).toBeUndefined()
++})
++
++test("builds the go-ahead message", () => {
++  expect(approvePlanMessage("")).toContain("I approve the plan above")
++  expect(approvePlanMessage("skip step 3")).toContain("Notes: skip step 3")
++})
+diff --git a/packages/app/src/composer/client-slash-command.ts b/packages/app/src/composer/client-slash-command.ts
+index b149796d..4839f7a3 100644
+--- a/packages/app/src/composer/client-slash-command.ts
++++ b/packages/app/src/composer/client-slash-command.ts
+@@ -26,3 +26,19 @@ export function parseClientSlashCommand(options: readonly ClientSlashCommand[],
+     input: command.input,
+   }
+ }
++
++/** `/approve [notes]` approves the plan the Plan agent wrote and hands the work to the Build agent. */
++export function parseApprovePlan(text: string) {
++  const command = parseSlashCommand(text)
++
++  if (!command || command.name !== "approve") return
++
++  return { input: command.input }
++}
++
++export function approvePlanMessage(notes: string) {
++  const base =
++    "I approve the plan above. Implement it step by step, then run the project's tests and fix anything that fails."
++
++  return notes ? `${base}\n\nNotes: ${notes}` : base
++}
+diff --git a/packages/app/src/composer/model.ts b/packages/app/src/composer/model.ts
+index b6945305..0e9421f2 100644
+--- a/packages/app/src/composer/model.ts
++++ b/packages/app/src/composer/model.ts
+@@ -36,7 +36,7 @@ import { createComposerSubmit } from "./submit"
+ import { composerSubmitView } from "./machine"
+ import { isComposerPopoverOpen } from "./suggestions/machine"
+ import { useAttachmentDestination } from "./attachments/destination"
+-import { parseClientSlashCommand } from "./client-slash-command"
++import { approvePlanMessage, parseApprovePlan, parseClientSlashCommand } from "./client-slash-command"
+ 
+ export type ComposerModel = ComposerEditorModel & {
+   readonly model: ComposerControls["model"]
+@@ -339,6 +339,18 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
+       restore: restoreHistoryComments,
+     },
+     clientCommand: (text) => {
++      const approve = parseApprovePlan(text)
++
++      // Plan mode, step 2: the user approves the plan. Switch to the Build agent and prepare the go-ahead message, so
++      // nothing is edited until the user presses send on it.
++      if (approve) {
++        return async () => {
++          adapter.controls().agents.select("build")
++          const content = approvePlanMessage(approve.input)
++          setTimeout(() => prompt.set([{ type: "text", content, start: 0, end: content.length }], content.length), 0)
++        }
++      }
++
+       const selected = parseClientSlashCommand(slashCommands(), text)
+ 
+       if (!selected) return
+diff --git a/packages/core/src/plugin/plan.ts b/packages/core/src/plugin/plan.ts
+index da0559ee..379cd68a 100644
+--- a/packages/core/src/plugin/plan.ts
++++ b/packages/core/src/plugin/plan.ts
+@@ -15,7 +15,9 @@ ${directory}
+ 
+ Do not modify any other files or ask a subagent to do so.
+ 
+-You remain in Plan mode until the user switches agents. If the user asks you to implement changes, do not do so. Tell them they need to switch agents.`
++You remain in Plan mode until the user switches agents. If the user asks you to implement changes, do not do so. Tell them they need to switch agents, or type /approve to approve the plan and hand it to the Build agent.
++
++When your plan is ready, end with a short numbered list of steps and tell the user they can type /approve to start the work.`
+ 
+ const unselected = `You are no longer the Plan agent, so you are NO LONGER in Plan mode. The previous Plan restrictions no longer apply. Any Plan mode instructions from earlier in this conversation are no longer active.`
+ 
