@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+permissions:
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
@@ -28,9 +30,15 @@ jobs:
           OPENCODE_CHANNEL: dev
           OPENCODE_TARGET: windows-x64
         run: bun run pack
-      - name: List outputs
+      - name: Publish release
         shell: bash
-        run: find dist packages/desktop/dist -name "*.exe" 2>/dev/null
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(find dist packages/desktop/dist -name "*.exe" -not -name "*uninstaller*" 2>/dev/null)
+          echo "$files"
+          tag="build-${{ github.run_number }}"
+          gh release create "$tag" $files --title "Build ${{ github.run_number }}" --notes "Unsigned Windows installer. Commit ${{ github.sha }}"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
