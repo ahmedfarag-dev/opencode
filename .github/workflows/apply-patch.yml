@@ -1,0 +1,24 @@
+name: apply-patch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+      - name: Apply patches in ci/patches
+        run: |
+          git config user.name "ahmedfarag-dev"
+          git config user.email "ahmedfarag-dev@users.noreply.github.com"
+          shopt -s nullglob
+          for p in ci/patches/*.patch; do
+            echo "applying $p"
+            git apply --index --whitespace=nowarn "$p"
+            git rm -q -f "$p"
+          done
+          git commit -m "Apply patches" || echo "nothing to commit"
+          git push origin HEAD:dev
