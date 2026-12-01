@@ -1,6 +1,7 @@
 // Imported first so its evaluation stamps the moment Electron handed control to this module.
 import { marks } from "./lifecycle/marks"
 import { app } from "electron"
+import { installCrashLog } from "./diagnostics/crash-log"
 import { acquireApplicationLock, configureApplication } from "./lifecycle/configure"
 import { captureLaunchLinks } from "./lifecycle/launch-links"
 import { startSidecarProbe } from "./service/sidecar-probe"
@@ -14,6 +15,7 @@ import { registerRendererScheme } from "./windows/scheme"
 // hundred milliseconds of module evaluation and layers — loads. Configuration and the scheme must
 // precede ready; the window is created the moment ready fires; everything else is imported after.
 configureApplication()
+installCrashLog()
 
 if (acquireApplicationLock()) {
   captureLaunchLinks()
