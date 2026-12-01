@@ -47,6 +47,7 @@ import { SessionCostPill } from "./cost-pill"
 import { sessionUsage } from "./usage"
 import { AUTO_REVIEW_TEXT, needsAutoReview } from "./auto-review"
 import { createAutoReviewSwitch } from "./auto-review-switch"
+import { githubSyncCommand, type GithubSyncKind } from "./github-sync"
 import { SessionMessage } from "@opencode/schema/session-message"
 import { sessionTodos, todoFinished } from "./todos"
 import { useOpenSessionRoute } from "../session-identity-header"
@@ -518,6 +519,21 @@ export function ActiveSessionComposerRegion(props: {
   const usage = createMemo(() => sessionUsage(props.session.history.messages(), props.session.data.revertMessageID()))
 
   const autoReview = createAutoReviewSwitch()
+
+  const runSync = (kind: GithubSyncKind) => {
+    const sessionID = props.session.identity.params.id
+
+    if (!sessionID) return
+    void server.api.session
+      .shell({ sessionID, id: SessionMessage.ID.create(), command: githubSyncCommand(kind) })
+      .catch((error: unknown) =>
+        showToast({
+          title: language.t("common.requestFailed"),
+          description: errorMessage(error, language.t("common.requestFailed")),
+        }),
+      )
+  }
+
   let reviewedFor: string | undefined
 
   // The quality gate: when a turn that edited files finishes, ask the agent to review and test its own work once.
@@ -699,6 +715,38 @@ export function ActiveSessionComposerRegion(props: {
               }}
             >
               {language.t(autoReview.enabled() ? "session.autoReview.on" : "session.autoReview.off")}
+            </button>
+            <button
+              type="button"
+              data-component="github-sync"
+              onClick={() => runSync("sync")}
+              title={language.t("session.githubSync.hint")}
+              style={{
+                "font-size": "12px",
+                padding: "2px 10px",
+                color: "var(--text-weak)",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              {language.t("session.githubSync.sync")}
+            </button>
+            <button
+              type="button"
+              data-component="github-pull"
+              onClick={() => runSync("pull")}
+              title={language.t("session.githubSync.pullHint")}
+              style={{
+                "font-size": "12px",
+                padding: "2px 10px",
+                color: "var(--text-weak)",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              {language.t("session.githubSync.pull")}
             </button>
             <SessionPluginPills session={props.view()} screen={props.screen} alignment={alignment} />
           </SessionComposerLane>

@@ -1461,6 +1461,11 @@ export const dict = {
   "session.autoReview.on": "Auto review: on",
   "session.autoReview.off": "Auto review: off",
   "session.autoReview.hint": "After the agent edits files, make it review its work and run the tests once",
+  "session.githubSync.sync": "Sync to GitHub",
+  "session.githubSync.pull": "Pull",
+  "session.githubSync.hint":
+    "Commit all changes and push them to the project's GitHub remote (origin). Output appears in the chat.",
+  "session.githubSync.pullHint": "Pull the latest changes from GitHub (git pull --rebase)",
   "session.usage.tokens": "{{count}} tokens",
   "session.usage.noPrice": "cost unknown (no price set for this model)",
   "session.usage.hint": "Tokens and cost used by this session so far",
