@@ -143,4 +143,22 @@ export const STARTER_PROMPTS: readonly ImportedPrompt[] = [
     template:
       "Show me git status and the diff summary. Write a clear commit message and commit. If a GitHub remote exists, push the current branch; if not, tell me what I need to create. Never commit secrets or .env files. $ARGUMENTS",
   },
+  {
+    key: "team.build",
+    description: "Design, code and test in parallel with sub-agents",
+    template:
+      "Build this with a team of sub-agents working in parallel: $ARGUMENTS\n\nStart three sub-agents at the same time: a designer (screens, layout, style), a coder (implementation) and a tester (tests and checks). Give each a clear brief, wait for all three, merge their work, resolve conflicts, run the tests and report what each one did.",
+  },
+  {
+    key: "preview.start",
+    description: "Run the project and open it for a live look",
+    template:
+      "Find how to run this project in development mode, start it in the background, tell me the local address to open in a browser, and keep it running while we work. After each change, check the running app still loads and tell me if it broke. $ARGUMENTS",
+  },
+  {
+    key: "flutter.app",
+    description: "Create a Flutter app and build an Android APK",
+    template:
+      "Create a Flutter app: $ARGUMENTS\n\nCheck that Flutter and the Android SDK are installed (flutter doctor) and tell me what is missing instead of guessing. Scaffold the app, add tests, run them, then build a debug APK (flutter build apk --debug) and give me the path of the APK. Say clearly if you could not build or run it.",
+  },
 ]
