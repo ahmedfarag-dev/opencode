@@ -1,0 +1,140 @@
+diff --git a/packages/desktop/src/main/diagnostics/crash-log.test.ts b/packages/desktop/src/main/diagnostics/crash-log.test.ts
+new file mode 100644
+index 00000000..d4d33109
+--- /dev/null
++++ b/packages/desktop/src/main/diagnostics/crash-log.test.ts
+@@ -0,0 +1,37 @@
++import { describe, expect, test } from "bun:test"
++import { mkdtempSync, readFileSync, statSync } from "node:fs"
++import { tmpdir } from "node:os"
++import { join } from "node:path"
++
++// `electron` is not importable under bun, so the module's pure helpers are tested through a stub.
++import { mock } from "bun:test"
++
++mock.module("electron", () => ({ app: { getPath: () => tmpdir(), on: () => {} } }))
++
++const { appendCrashLog, formatCrashEntry } = await import("./crash-log")
++
++describe("crash log", () => {
++  test("formats errors with their stack and plain values as text", () => {
++    const at = new Date("2026-01-02T03:04:05.000Z")
++
++    expect(formatCrashEntry("uncaughtException", new Error("boom"), at)).toContain(
++      "[2026-01-02T03:04:05.000Z] uncaughtException: Error: boom",
++    )
++    expect(formatCrashEntry("x", { a: 1 }, at)).toBe('[2026-01-02T03:04:05.000Z] x: {"a":1}\n')
++  })
++
++  test("appends and trims a file that grows past the cap", () => {
++    const file = join(mkdtempSync(join(tmpdir(), "crash-")), "logs", "crash.log")
++
++    appendCrashLog(file, "first\n")
++    appendCrashLog(file, "second\n")
++    expect(readFileSync(file, "utf8")).toBe("first\nsecond\n")
++
++    appendCrashLog(file, "x".repeat(1_100_000))
++    expect(statSync(file).size).toBeLessThan(700_000)
++  })
++
++  test("never throws on an unwritable path", () => {
++    expect(() => appendCrashLog("/proc/nope/crash.log", "x")).not.toThrow()
++  })
++})
+diff --git a/packages/desktop/src/main/diagnostics/crash-log.ts b/packages/desktop/src/main/diagnostics/crash-log.ts
+new file mode 100644
+index 00000000..77f70f1c
+--- /dev/null
++++ b/packages/desktop/src/main/diagnostics/crash-log.ts
+@@ -0,0 +1,71 @@
++import { app } from "electron"
++import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
++import { dirname, join } from "node:path"
++
++const MAX_BYTES = 1_000_000
++
++export function formatCrashEntry(kind: string, detail: unknown, now = new Date()) {
++  const text = detail instanceof Error ? (detail.stack ?? `${detail.name}: ${detail.message}`) : safeStringify(detail)
++
++  return `[${now.toISOString()}] ${kind}: ${text}\n`
++}
++
++function safeStringify(value: unknown) {
++  if (typeof value === "string") return value
++
++  try {
++    return JSON.stringify(value) ?? String(value)
++  } catch {
++    return String(value)
++  }
++}
++
++/** Appends one entry, keeping the newest half of the file once it passes the size cap. Never throws. */
++export function appendCrashLog(file: string, entry: string) {
++  try {
++    mkdirSync(dirname(file), { recursive: true })
++    appendFileSync(file, entry)
++
++    if (statSync(file).size > MAX_BYTES) {
++      const text = readFileSync(file, "utf8")
++
++      writeFileSync(file, text.slice(Math.floor(text.length / 2)))
++    }
++  } catch {
++    // The log must never be the thing that crashes the app.
++  }
++}
++
++/** Longest event-loop stall worth logging: the main process was frozen this long. */
++export const STALL_MS = 5000
++
++/**
++ * Keeps the main process alive through stray errors and records what happened in `crash.log` under the app's data
++ * folder, so a bug report has something to attach. Also logs renderer and helper-process crashes and long main-process
++ * stalls. Recovery windows for a crashed or hung page already exist; this adds the missing main-process safety net.
++ */
++export function installCrashLog() {
++  const file = join(app.getPath("userData"), "logs", "crash.log")
++  const log = (kind: string, detail: unknown) => appendCrashLog(file, formatCrashEntry(kind, detail))
++
++  process.on("uncaughtException", (error) => log("uncaughtException", error))
++  process.on("unhandledRejection", (reason) => log("unhandledRejection", reason))
++  app.on("render-process-gone", (_event, contents, details) =>
++    log("render-process-gone", { url: contents.getURL(), reason: details.reason, exitCode: details.exitCode }),
++  )
++  app.on("child-process-gone", (_event, details) =>
++    log("child-process-gone", { type: details.type, reason: details.reason, exitCode: details.exitCode }),
++  )
++
++  let last = Date.now()
++  const timer = setInterval(() => {
++    const now = Date.now()
++
++    if (now - last > STALL_MS) log("main-process-stall", `event loop blocked for ${now - last - 1000}ms`)
++    last = now
++  }, 1000)
++
++  timer.unref()
++
++  return file
++}
+diff --git a/packages/desktop/src/main/index.ts b/packages/desktop/src/main/index.ts
+index f8e10961..b8ff9a44 100644
+--- a/packages/desktop/src/main/index.ts
++++ b/packages/desktop/src/main/index.ts
+@@ -1,6 +1,7 @@
+ // Imported first so its evaluation stamps the moment Electron handed control to this module.
+ import { marks } from "./lifecycle/marks"
+ import { app } from "electron"
++import { installCrashLog } from "./diagnostics/crash-log"
+ import { acquireApplicationLock, configureApplication } from "./lifecycle/configure"
+ import { captureLaunchLinks } from "./lifecycle/launch-links"
+ import { startSidecarProbe } from "./service/sidecar-probe"
+@@ -14,6 +15,7 @@ import { registerRendererScheme } from "./windows/scheme"
+ // hundred milliseconds of module evaluation and layers — loads. Configuration and the scheme must
+ // precede ready; the window is created the moment ready fires; everything else is imported after.
+ configureApplication()
++installCrashLog()
+ 
+ if (acquireApplicationLock()) {
+   captureLaunchLinks()
