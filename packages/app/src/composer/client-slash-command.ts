@@ -26,3 +26,19 @@ export function parseClientSlashCommand(options: readonly ClientSlashCommand[], 
     input: command.input,
   }
 }
+
+/** `/approve [notes]` approves the plan the Plan agent wrote and hands the work to the Build agent. */
+export function parseApprovePlan(text: string) {
+  const command = parseSlashCommand(text)
+
+  if (!command || command.name !== "approve") return
+
+  return { input: command.input }
+}
+
+export function approvePlanMessage(notes: string) {
+  const base =
+    "I approve the plan above. Implement it step by step, then run the project's tests and fix anything that fails."
+
+  return notes ? `${base}\n\nNotes: ${notes}` : base
+}

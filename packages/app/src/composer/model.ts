@@ -36,7 +36,7 @@ import { createComposerSubmit } from "./submit"
 import { composerSubmitView } from "./machine"
 import { isComposerPopoverOpen } from "./suggestions/machine"
 import { useAttachmentDestination } from "./attachments/destination"
-import { parseClientSlashCommand } from "./client-slash-command"
+import { approvePlanMessage, parseApprovePlan, parseClientSlashCommand } from "./client-slash-command"
 
 export type ComposerModel = ComposerEditorModel & {
   readonly model: ComposerControls["model"]
@@ -343,6 +343,18 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       restore: restoreHistoryComments,
     },
     clientCommand: (text) => {
+      const approve = parseApprovePlan(text)
+
+      // Plan mode, step 2: the user approves the plan. Switch to the Build agent and prepare the go-ahead message, so
+      // nothing is edited until the user presses send on it.
+      if (approve) {
+        return async () => {
+          adapter.controls().agents.select("build")
+          const content = approvePlanMessage(approve.input)
+          setTimeout(() => prompt.set([{ type: "text", content, start: 0, end: content.length }], content.length), 0)
+        }
+      }
+
       const selected = parseClientSlashCommand(slashCommands(), text)
 
       if (!selected) return

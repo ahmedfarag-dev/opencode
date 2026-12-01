@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { parseClientSlashCommand } from "./client-slash-command"
+import { approvePlanMessage, parseApprovePlan, parseClientSlashCommand } from "./client-slash-command"
 
 const options = [
   { id: "btw.ask", trigger: "btw", arguments: true, type: "builtin" as const },
@@ -17,4 +17,16 @@ test.each([
   { text: "ask /btw later", result: undefined },
 ])("parses $text as a client argument command", (row) => {
   expect(parseClientSlashCommand(options, row.text)).toEqual(row.result)
+})
+
+test("parses /approve with and without notes", () => {
+  expect(parseApprovePlan("/approve")).toEqual({ input: "" })
+  expect(parseApprovePlan("/approve skip step 3")).toEqual({ input: "skip step 3" })
+  expect(parseApprovePlan("/approved")).toBeUndefined()
+  expect(parseApprovePlan("approve")).toBeUndefined()
+})
+
+test("builds the go-ahead message", () => {
+  expect(approvePlanMessage("")).toContain("I approve the plan above")
+  expect(approvePlanMessage("skip step 3")).toContain("Notes: skip step 3")
 })
