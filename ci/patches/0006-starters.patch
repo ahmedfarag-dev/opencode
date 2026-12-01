@@ -1,0 +1,27 @@
+diff --git a/packages/app/src/settings/prompts/prompts.ts b/packages/app/src/settings/prompts/prompts.ts
+index dc8b4856..90c09f04 100644
+--- a/packages/app/src/settings/prompts/prompts.ts
++++ b/packages/app/src/settings/prompts/prompts.ts
+@@ -125,4 +125,22 @@ export const STARTER_PROMPTS: readonly ImportedPrompt[] = [
+     template:
+       "Create a website: $ARGUMENTS\n\nFirst propose the pages, layout and style and wait for my approval. Then build it responsive, accessible and easy to deploy, with a README.",
+   },
++  {
++    key: "quality.review",
++    description: "Review the current changes for bugs and risks",
++    template:
++      "Review all uncommitted changes in this project (use git diff). List bugs, risky code, missing error handling and missing tests, most serious first. Do not edit files yet. $ARGUMENTS",
++  },
++  {
++    key: "quality.tests",
++    description: "Run the tests, fix failures, add missing tests",
++    template:
++      "Find how this project runs its tests and run them. Fix any failure you caused. Then add tests for the code changed most recently, run everything again and report what passed and what you could not run. $ARGUMENTS",
++  },
++  {
++    key: "github.sync",
++    description: "Commit and push the work to GitHub",
++    template:
++      "Show me git status and the diff summary. Write a clear commit message and commit. If a GitHub remote exists, push the current branch; if not, tell me what I need to create. Never commit secrets or .env files. $ARGUMENTS",
++  },
+ ]
