@@ -2294,6 +2294,8 @@ const EndpointExperimentalConfigUpdate = (raw: RawClient["server.config"]) => (i
         removeProvider: input?.["removeProvider"],
         command: input?.["command"],
         removeCommand: input?.["removeCommand"],
+        stitchKey: input?.["stitchKey"],
+        removeStitch: input?.["removeStitch"],
       },
     }).pipe(Effect.mapError(mapClientError)),
   )

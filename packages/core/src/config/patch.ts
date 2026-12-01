@@ -24,6 +24,16 @@ export function validateCustomProvider(provider: NonNullable<Patch["customProvid
   return { name, baseURL: url.toString().replace(/\/+$/u, ""), models: [...new Set(models)] }
 }
 
+export const STITCH_URL = "https://stitch.googleapis.com/mcp"
+
+/** Throws an Error with a message fit to show the user when the key cannot be a header value. */
+export function validateStitchKey(key: string) {
+  const trimmed = key.trim()
+  if (!trimmed) throw new Error("API key is required")
+  if (/\s/u.test(trimmed)) throw new Error("API key must not contain spaces or line breaks")
+  return trimmed
+}
+
 /** Applies a config patch to the text of a JSONC config file, keeping comments and unrelated settings. */
 export function apply(text: string, patch: Patch): string {
   let result = text
@@ -48,6 +58,14 @@ export function apply(text: string, patch: Patch): string {
     edit(["commands", patch.command.name], {
       template: patch.command.template,
       ...(description ? { description } : {}),
+    })
+  }
+  if (patch.removeStitch) edit(["mcp", "servers", "stitch"], undefined)
+  if (patch.stitchKey !== undefined) {
+    edit(["mcp", "servers", "stitch"], {
+      type: "remote",
+      url: STITCH_URL,
+      headers: { "X-Goog-Api-Key": validateStitchKey(patch.stitchKey) },
     })
   }
   return result

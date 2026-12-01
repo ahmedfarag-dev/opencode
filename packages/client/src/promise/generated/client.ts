@@ -2176,6 +2176,8 @@ export function make(options: ClientOptions) {
                 removeProvider: input?.["removeProvider"],
                 command: input?.["command"],
                 removeCommand: input?.["removeCommand"],
+                stitchKey: input?.["stitchKey"],
+                removeStitch: input?.["removeStitch"],
               },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],

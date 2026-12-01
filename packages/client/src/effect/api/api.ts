@@ -3137,6 +3137,8 @@ export type ExperimentalConfigUpdateInput = {
   readonly removeProvider?: string | undefined
   readonly command?: Config.PromptCommand | undefined
   readonly removeCommand?: string | undefined
+  readonly stitchKey?: string | undefined
+  readonly removeStitch?: boolean | undefined
 }
 export type ExperimentalConfigUpdateOutput = void
 export type ExperimentalConfigUpdateOperation<E = never> = (

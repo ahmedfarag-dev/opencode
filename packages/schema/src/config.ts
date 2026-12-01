@@ -147,6 +147,10 @@ export const Patch = Schema.Struct({
   command: PromptCommand.pipe(optional),
   /** Removes the command with this name from the global config. */
   removeCommand: Schema.String.pipe(optional),
+  /** Connects the Google Stitch MCP server under `mcp.servers.stitch`, authenticated with this API key. */
+  stitchKey: Schema.String.pipe(optional),
+  /** Removes the Google Stitch MCP server from the global config. */
+  removeStitch: Schema.Boolean.pipe(optional),
 }).annotate({ identifier: "Config.Patch" })
 export interface Patch extends Schema.Schema.Type<typeof Patch> {}
 

@@ -66,4 +66,20 @@ describe("ConfigPatch", () => {
   test("rejects an empty prompt", () => {
     expect(() => ConfigPatch.apply("{}", { command: { name: "a", template: "  " } })).toThrow("Prompt")
   })
+
+  test("connects and removes the Stitch MCP server", () => {
+    const text = ConfigPatch.apply('{ "shell": "bash" }\n', { stitchKey: "  abc123  " })
+    expect(parse(text).mcp.servers.stitch).toEqual({
+      type: "remote",
+      url: "https://stitch.googleapis.com/mcp",
+      headers: { "X-Goog-Api-Key": "abc123" },
+    })
+    expect(parse(text).shell).toBe("bash")
+    expect(parse(ConfigPatch.apply(text, { removeStitch: true })).mcp.servers.stitch).toBeUndefined()
+  })
+
+  test("rejects an empty or spaced Stitch key", () => {
+    expect(() => ConfigPatch.apply("{}", { stitchKey: " " })).toThrow("API key")
+    expect(() => ConfigPatch.apply("{}", { stitchKey: "a b" })).toThrow("spaces")
+  })
 })

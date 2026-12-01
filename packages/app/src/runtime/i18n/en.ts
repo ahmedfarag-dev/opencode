@@ -1469,6 +1469,18 @@ export const dict = {
   "session.usage.tokens": "{{count}} tokens",
   "session.usage.noPrice": "cost unknown (no price set for this model)",
   "session.usage.hint": "Tokens and cost used by this session so far",
+  "settings.design.title": "Design (Stitch)",
+  "settings.design.description": "Let the agent design screens with Google Stitch and build them in your project",
+  "settings.design.connected": "Stitch is connected.",
+  "settings.design.disconnected": "Stitch is not connected.",
+  "settings.design.key": "Stitch API key",
+  "settings.design.keyHint":
+    "Create it at stitch.withgoogle.com > Settings > API key. It is saved in your own config file on this computer.",
+  "settings.design.saved": "Stitch connected",
+  "settings.design.removed": "Stitch removed",
+  "settings.design.remove": "Disconnect",
+  "settings.design.usage":
+    "Then ask in chat, for example: use Stitch to design a login screen, then build it. Stitch returns screens as HTML and images; it is not a live two-way canvas.",
   "settings.prompts.title": "Prompts",
   "settings.prompts.description": "Save prompts and templates, then run them from chat by typing / and the name",
   "settings.prompts.new": "New prompt",
