@@ -45,6 +45,9 @@ import { SessionComposerLane, useComposerLaneAlignment } from "./composer-lane"
 import { SessionTodoPill } from "./todo-pill"
 import { SessionCostPill } from "./cost-pill"
 import { sessionUsage } from "./usage"
+import { AUTO_REVIEW_TEXT, needsAutoReview } from "./auto-review"
+import { createAutoReviewSwitch } from "./auto-review-switch"
+import { SessionMessage } from "@opencode/schema/session-message"
 import { sessionTodos, todoFinished } from "./todos"
 import { useOpenSessionRoute } from "../session-identity-header"
 import { resolveSessionComposerSelection } from "./selection"
@@ -514,6 +517,43 @@ export function ActiveSessionComposerRegion(props: {
 
   const usage = createMemo(() => sessionUsage(props.session.history.messages(), props.session.data.revertMessageID()))
 
+  const autoReview = createAutoReviewSwitch()
+  let reviewedFor: string | undefined
+
+  // The quality gate: when a turn that edited files finishes, ask the agent to review and test its own work once.
+  createEffect(
+    on(
+      () => props.session.data.working(),
+      (working, was) => {
+        if (!was || working || !autoReview.enabled() || props.session.data.isChild()) return
+        const messages = props.session.history.messages()
+        const sessionID = props.session.identity.params.id
+        const lastUser = messages.findLast((message) => message.type === "user")
+        const lastAssistant = messages.findLast((message) => message.type === "assistant")
+
+        if (!sessionID || !lastUser || lastAssistant?.type !== "assistant" || reviewedFor === lastUser.id) return
+        if (!needsAutoReview(messages, props.session.data.revertMessageID())) return
+        reviewedFor = lastUser.id
+        void data.session.prompt({
+          id: SessionMessage.ID.create(),
+          sessionID,
+          delivery: "steer",
+          text: AUTO_REVIEW_TEXT,
+          files: [],
+          agents: [],
+          skills: [],
+          metadata: {
+            displayText: AUTO_REVIEW_TEXT,
+            comments: [],
+            attachments: [],
+            agent: lastAssistant.agent,
+            model: { modelID: lastAssistant.model.id, providerID: lastAssistant.model.providerID },
+          },
+        })
+      },
+    ),
+  )
+
   const todosVisible = () => todos().length > 0 && !todos().every(todoFinished)
 
   const stop = (item: SessionActivityItem) => {
@@ -644,6 +684,22 @@ export function ActiveSessionComposerRegion(props: {
             <Show when={usage().steps > 0}>
               <SessionCostPill usage={usage()} />
             </Show>
+            <button
+              type="button"
+              data-component="auto-review-switch"
+              onClick={autoReview.toggle}
+              title={language.t("session.autoReview.hint")}
+              style={{
+                "font-size": "12px",
+                padding: "2px 10px",
+                color: autoReview.enabled() ? "var(--text-strong)" : "var(--text-weak)",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              {language.t(autoReview.enabled() ? "session.autoReview.on" : "session.autoReview.off")}
+            </button>
             <SessionPluginPills session={props.view()} screen={props.screen} alignment={alignment} />
           </SessionComposerLane>
           <SessionQueuePanel queue={props.model.queue} hidden={props.model.region.state.blocked()} />
