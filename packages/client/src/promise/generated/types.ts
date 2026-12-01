@@ -5354,7 +5354,13 @@ export type ConfigGetOutput = Array<ConfigEntry>
 
 export type ConfigShellsOutput = Array<ConfigShellOption>
 
-export type ExperimentalConfigUpdateInput = { readonly shell: string | null }
+export type ExperimentalConfigUpdateInput = {
+  readonly shell?: string | null | undefined
+  readonly customProvider?:
+    | { readonly id: string; readonly name: string; readonly baseURL: string; readonly models: ReadonlyArray<string> }
+    | undefined
+  readonly removeProvider?: string | undefined
+}
 
 export type ExperimentalConfigUpdateOutput = void
 

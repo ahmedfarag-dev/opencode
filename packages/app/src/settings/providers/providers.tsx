@@ -16,6 +16,7 @@ import { useServerSDK } from "@/runtime/server/client"
 import { formatServerError } from "@/runtime/server/errors"
 import { CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
 import { DialogConnectProvider, useProviderConnectController } from "@/providers/connect/dialog"
+import { DialogCustomProvider } from "./custom-provider-dialog"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
 import { SettingsList } from "@/settings/list"
 import { activeProviderAccount, providerAccounts, type ProviderAccount } from "./accounts"
@@ -180,6 +181,17 @@ export const SettingsProviders: Component<{
   // The list stays as it was while the dialog connects, so a new sign-in that briefly drops the
   // Console workspace providers from the catalog can't flash rows behind the dialog.
   const connect = (provider?: string) => dispatch({ type: "dialog.opened", provider, catalog: untrack(available) })
+
+  const openCustomProvider = () => {
+    const taken = new Set([
+      ...integrations.list().map((item) => item.id),
+      ...providers.connected().map((item) => item.id),
+    ])
+
+    void dialog.show(() => (
+      <DialogCustomProvider taken={taken} onAdded={() => void accountActions.refresh().catch(() => undefined)} />
+    ))
+  }
 
   const liveAvailable = createMemo(() => {
     const connected = providers.connected()
@@ -611,10 +623,7 @@ export const SettingsProviders: Component<{
                                     onClick={() => props.onSelectProvider?.(provider.id)}
                                   >
                                     <span>{provider.name.slice(group().prefix.length)}</span>
-                                    <Icon
-                                      name="chevron-right"
-                                      class="settings-provider-console-item-chevron"
-                                    />
+                                    <Icon name="chevron-right" class="settings-provider-console-item-chevron" />
                                   </button>
                                 )}
                               </For>
@@ -661,6 +670,10 @@ export const SettingsProviders: Component<{
 
           <button type="button" class="settings-providers-view-all" onClick={() => connect()}>
             {language.t("dialog.provider.viewAll")}
+          </button>
+
+          <button type="button" class="settings-providers-view-all" onClick={openCustomProvider}>
+            {language.t("settings.providers.custom.open")}
           </button>
         </div>
       </div>

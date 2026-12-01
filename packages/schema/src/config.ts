@@ -120,8 +120,21 @@ export class Info extends Schema.Class<Info>("Config.Info")({
   experimental: ConfigExperimental.Info.pipe(optional),
 }) {}
 
+/** A user-defined OpenAI-compatible provider, written under `providers` in the global config. */
+export const CustomProvider = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,39}$/u)),
+  name: Schema.String,
+  baseURL: Schema.String,
+  models: Schema.String.pipe(Schema.Array),
+}).annotate({ identifier: "Config.CustomProvider" })
+export interface CustomProvider extends Schema.Schema.Type<typeof CustomProvider> {}
+
 export const Patch = Schema.Struct({
-  shell: Schema.NullOr(Schema.String),
+  shell: Schema.NullOr(Schema.String).pipe(optional),
+  /** Adds or replaces this provider under `providers` in the global config. */
+  customProvider: CustomProvider.pipe(optional),
+  /** Removes the provider with this id from the global config. */
+  removeProvider: Schema.String.pipe(optional),
 }).annotate({ identifier: "Config.Patch" })
 export interface Patch extends Schema.Schema.Type<typeof Patch> {}
 
