@@ -43,6 +43,8 @@ import { SessionFreeLimitPanel, useFreeLimit } from "./free-limit-panel"
 import { reuseActivityItems, SessionActivityChips, type SessionActivityItem } from "./activity-chips"
 import { SessionComposerLane, useComposerLaneAlignment } from "./composer-lane"
 import { SessionTodoPill } from "./todo-pill"
+import { SessionCostPill } from "./cost-pill"
+import { sessionUsage } from "./usage"
 import { sessionTodos, todoFinished } from "./todos"
 import { useOpenSessionRoute } from "../session-identity-header"
 import { resolveSessionComposerSelection } from "./selection"
@@ -510,6 +512,8 @@ export function ActiveSessionComposerRegion(props: {
       : [],
   )
 
+  const usage = createMemo(() => sessionUsage(props.session.history.messages(), props.session.data.revertMessageID()))
+
   const todosVisible = () => todos().length > 0 && !todos().every(todoFinished)
 
   const stop = (item: SessionActivityItem) => {
@@ -636,6 +640,9 @@ export function ActiveSessionComposerRegion(props: {
             />
             <Show when={todosVisible()}>
               <SessionTodoPill todos={todos()} />
+            </Show>
+            <Show when={usage().steps > 0}>
+              <SessionCostPill usage={usage()} />
             </Show>
             <SessionPluginPills session={props.view()} screen={props.screen} alignment={alignment} />
           </SessionComposerLane>
