@@ -1,0 +1,234 @@
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index c05d635f..576d8251 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -1458,6 +1458,9 @@ export const dict = {
+   "settings.providers.console.available.one": "{{count}} provider available",
+   "settings.providers.console.available.other": "{{count}} providers available",
+   "settings.providers.section.popular": "Popular providers",
++  "session.autoReview.on": "Auto review: on",
++  "session.autoReview.off": "Auto review: off",
++  "session.autoReview.hint": "After the agent edits files, make it review its work and run the tests once",
+   "session.usage.tokens": "{{count}} tokens",
+   "session.usage.noPrice": "cost unknown (no price set for this model)",
+   "session.usage.hint": "Tokens and cost used by this session so far",
+diff --git a/packages/app/src/session/composer/auto-review-switch.ts b/packages/app/src/session/composer/auto-review-switch.ts
+new file mode 100644
+index 00000000..81c3484e
+--- /dev/null
++++ b/packages/app/src/session/composer/auto-review-switch.ts
+@@ -0,0 +1,31 @@
++import { createSignal } from "solid-js"
++
++const KEY = "autoReview"
++
++function read() {
++  try {
++    return globalThis.localStorage?.getItem(KEY) === "1"
++  } catch {
++    return false
++  }
++}
++
++/** The quality gate switch. Off by default; the choice is kept on this device. */
++export function createAutoReviewSwitch() {
++  const [enabled, setEnabled] = createSignal(read())
++
++  return {
++    enabled,
++    toggle() {
++      const next = !enabled()
++
++      setEnabled(next)
++
++      try {
++        globalThis.localStorage?.setItem(KEY, next ? "1" : "0")
++      } catch {
++        // Storage can be unavailable; the switch still works for this session.
++      }
++    },
++  }
++}
+diff --git a/packages/app/src/session/composer/auto-review.test.ts b/packages/app/src/session/composer/auto-review.test.ts
+new file mode 100644
+index 00000000..6801617b
+--- /dev/null
++++ b/packages/app/src/session/composer/auto-review.test.ts
+@@ -0,0 +1,29 @@
++import { expect, test } from "bun:test"
++import type { SessionMessageInfo } from "@opencode/client/promise"
++import { AUTO_REVIEW_MARKER, needsAutoReview } from "./auto-review"
++
++const user = (id: string, text: string) => ({ id, type: "user", text }) as unknown as SessionMessageInfo
++const assistant = (id: string, tool?: string, status = "completed") =>
++  ({
++    id,
++    type: "assistant",
++    content: tool ? [{ type: "tool", name: tool, state: { status } }] : [{ type: "text", text: "hi" }],
++  }) as unknown as SessionMessageInfo
++
++test("reviews a turn that edited files", () => {
++  expect(needsAutoReview([user("1", "build it"), assistant("2", "write")])).toBe(true)
++})
++
++test("skips a turn with no edits or only failed edits", () => {
++  expect(needsAutoReview([user("1", "hi"), assistant("2")])).toBe(false)
++  expect(needsAutoReview([user("1", "hi"), assistant("2", "edit", "error")])).toBe(false)
++  expect(needsAutoReview([])).toBe(false)
++})
++
++test("never reviews its own review turn", () => {
++  expect(needsAutoReview([user("1", `${AUTO_REVIEW_MARKER} gate`), assistant("2", "edit")])).toBe(false)
++})
++
++test("ignores edits after a revert boundary", () => {
++  expect(needsAutoReview([user("1", "go"), assistant("2", "edit")], "2")).toBe(false)
++})
+diff --git a/packages/app/src/session/composer/auto-review.ts b/packages/app/src/session/composer/auto-review.ts
+new file mode 100644
+index 00000000..c2452915
+--- /dev/null
++++ b/packages/app/src/session/composer/auto-review.ts
+@@ -0,0 +1,33 @@
++import type { SessionMessageInfo } from "@opencode/client/promise"
++
++/** Starts every message the app sends by itself, so a review is never reviewed again. */
++export const AUTO_REVIEW_MARKER = "[auto-review]"
++
++const EDIT_TOOLS = new Set(["edit", "write", "patch", "apply_patch", "multiedit"])
++
++export const AUTO_REVIEW_TEXT = `${AUTO_REVIEW_MARKER} Quality gate. You just changed files. 1) Review your own changes (git diff) for bugs, missing error handling and leftover debug code. 2) Find how this project runs its tests and run them; if there are none, add a few focused tests for what you changed and run them. 3) Fix every failure you caused. 4) Finish with one short line: "Gate: PASSED" or "Gate: FAILED: <reason>", and list anything you could not run.`
++
++/**
++ * True when the latest turn edited files, a person (not the gate itself) started it, and the turn has finished. Reverted
++ * messages after the boundary do not count.
++ */
++export function needsAutoReview(messages: readonly SessionMessageInfo[], boundary?: string): boolean {
++  const end = boundary ? messages.findIndex((message) => message.id === boundary) : -1
++  const visible = messages.slice(0, end === -1 ? messages.length : end)
++  const last = visible.findLastIndex((message) => message.type === "user")
++
++  if (last === -1) return false
++  const user = visible[last]
++
++  if (user.type !== "user" || user.text.startsWith(AUTO_REVIEW_MARKER)) return false
++
++  return visible
++    .slice(last + 1)
++    .some(
++      (message) =>
++        message.type === "assistant" &&
++        message.content.some(
++          (item) => item.type === "tool" && EDIT_TOOLS.has(item.name) && item.state.status === "completed",
++        ),
++    )
++}
+diff --git a/packages/app/src/session/composer/focus-machine.test.ts b/packages/app/src/session/composer/focus-machine.test.ts
+index 359c7e7f..98573536 100644
+--- a/packages/app/src/session/composer/focus-machine.test.ts
++++ b/packages/app/src/session/composer/focus-machine.test.ts
+@@ -85,7 +85,9 @@ test("a session created before the pending composer's first frame still hands fo
+     { type: "preparing.mounted", target: A, cursor: 4 },
+   ])
+ 
+-  expect(claiming.effects).toEqual([{ type: "frame.preparing", target: A, attempt: attempt(claiming.state), cursor: 4 }])
++  expect(claiming.effects).toEqual([
++    { type: "frame.preparing", target: A, attempt: attempt(claiming.state), cursor: 4 },
++  ])
+   const late = preparingFrame("focused").answer(claiming.state)
+ 
+   const handoff = replay([{ type: "preparing.unmounted", target: A, cursor: 4 }], claiming.state)
+@@ -178,11 +180,7 @@ test("opening a session focuses its composer at the stored caret", () => {
+ test("a composer hidden again before its frame waits again, up to the retry limit", () => {
+   const ready: Step[] = [{ type: "real.ready", target: A, cursor: 3 }]
+ 
+-  const opened = replay([
+-    { type: "target.changed", target: A },
+-    { type: "real.mounted", target: A },
+-    ...ready,
+-  ])
++  const opened = replay([{ type: "target.changed", target: A }, { type: "real.mounted", target: A }, ...ready])
+ 
+   const retried = Array.from({ length: REAL_FOCUS_RETRY_LIMIT }).reduce<ComposerFocusState>((state, _, index) => {
+     const result = replay([realFrame("blocked")], state)
+diff --git a/packages/app/src/session/composer/region.tsx b/packages/app/src/session/composer/region.tsx
+index f203298e..13c6e567 100644
+--- a/packages/app/src/session/composer/region.tsx
++++ b/packages/app/src/session/composer/region.tsx
+@@ -45,6 +45,9 @@ import { SessionComposerLane, useComposerLaneAlignment } from "./composer-lane"
+ import { SessionTodoPill } from "./todo-pill"
+ import { SessionCostPill } from "./cost-pill"
+ import { sessionUsage } from "./usage"
++import { AUTO_REVIEW_TEXT, needsAutoReview } from "./auto-review"
++import { createAutoReviewSwitch } from "./auto-review-switch"
++import { SessionMessage } from "@opencode/schema/session-message"
+ import { sessionTodos, todoFinished } from "./todos"
+ import { useOpenSessionRoute } from "../session-identity-header"
+ import { resolveSessionComposerSelection } from "./selection"
+@@ -514,6 +517,43 @@ export function ActiveSessionComposerRegion(props: {
+ 
+   const usage = createMemo(() => sessionUsage(props.session.history.messages(), props.session.data.revertMessageID()))
+ 
++  const autoReview = createAutoReviewSwitch()
++  let reviewedFor: string | undefined
++
++  // The quality gate: when a turn that edited files finishes, ask the agent to review and test its own work once.
++  createEffect(
++    on(
++      () => props.session.data.working(),
++      (working, was) => {
++        if (!was || working || !autoReview.enabled() || props.session.data.isChild()) return
++        const messages = props.session.history.messages()
++        const sessionID = props.session.identity.params.id
++        const lastUser = messages.findLast((message) => message.type === "user")
++        const lastAssistant = messages.findLast((message) => message.type === "assistant")
++
++        if (!sessionID || !lastUser || lastAssistant?.type !== "assistant" || reviewedFor === lastUser.id) return
++        if (!needsAutoReview(messages, props.session.data.revertMessageID())) return
++        reviewedFor = lastUser.id
++        void data.session.prompt({
++          id: SessionMessage.ID.create(),
++          sessionID,
++          delivery: "steer",
++          text: AUTO_REVIEW_TEXT,
++          files: [],
++          agents: [],
++          skills: [],
++          metadata: {
++            displayText: AUTO_REVIEW_TEXT,
++            comments: [],
++            attachments: [],
++            agent: lastAssistant.agent,
++            model: { modelID: lastAssistant.model.id, providerID: lastAssistant.model.providerID },
++          },
++        })
++      },
++    ),
++  )
++
+   const todosVisible = () => todos().length > 0 && !todos().every(todoFinished)
+ 
+   const stop = (item: SessionActivityItem) => {
+@@ -644,6 +684,22 @@ export function ActiveSessionComposerRegion(props: {
+             <Show when={usage().steps > 0}>
+               <SessionCostPill usage={usage()} />
+             </Show>
++            <button
++              type="button"
++              data-component="auto-review-switch"
++              onClick={autoReview.toggle}
++              title={language.t("session.autoReview.hint")}
++              style={{
++                "font-size": "12px",
++                padding: "2px 10px",
++                color: autoReview.enabled() ? "var(--text-strong)" : "var(--text-weak)",
++                background: "none",
++                border: "none",
++                cursor: "pointer",
++              }}
++            >
++              {language.t(autoReview.enabled() ? "session.autoReview.on" : "session.autoReview.off")}
++            </button>
+             <SessionPluginPills session={props.view()} screen={props.screen} alignment={alignment} />
+           </SessionComposerLane>
+           <SessionQueuePanel queue={props.model.queue} hidden={props.model.region.state.blocked()} />
