@@ -1,0 +1,180 @@
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index 66a6a493..c05d635f 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -1458,6 +1458,9 @@ export const dict = {
+   "settings.providers.console.available.one": "{{count}} provider available",
+   "settings.providers.console.available.other": "{{count}} providers available",
+   "settings.providers.section.popular": "Popular providers",
++  "session.usage.tokens": "{{count}} tokens",
++  "session.usage.noPrice": "cost unknown (no price set for this model)",
++  "session.usage.hint": "Tokens and cost used by this session so far",
+   "settings.prompts.title": "Prompts",
+   "settings.prompts.description": "Save prompts and templates, then run them from chat by typing / and the name",
+   "settings.prompts.new": "New prompt",
+diff --git a/packages/app/src/session/composer/cost-pill.tsx b/packages/app/src/session/composer/cost-pill.tsx
+new file mode 100644
+index 00000000..40c5aac3
+--- /dev/null
++++ b/packages/app/src/session/composer/cost-pill.tsx
+@@ -0,0 +1,28 @@
++import { Show } from "solid-js"
++import { useLanguage } from "@/runtime/i18n/language"
++import { formatCost, formatTokens, type SessionUsage } from "./usage"
++
++/** A small running total of what this session has used: tokens, and cost when the model has a price. */
++export function SessionCostPill(props: { usage: SessionUsage }) {
++  const language = useLanguage()
++
++  return (
++    <div
++      data-component="session-cost-pill"
++      title={language.t("session.usage.hint")}
++      style={{
++        display: "inline-flex",
++        gap: "8px",
++        padding: "2px 10px",
++        "font-size": "12px",
++        color: "var(--text-weak)",
++        "font-variant-numeric": "tabular-nums",
++      }}
++    >
++      <span>{language.t("session.usage.tokens", { count: formatTokens(props.usage.tokens) })}</span>
++      <Show when={props.usage.cost > 0} fallback={<span>{language.t("session.usage.noPrice")}</span>}>
++        <span>{formatCost(props.usage.cost)}</span>
++      </Show>
++    </div>
++  )
++}
+diff --git a/packages/app/src/session/composer/region.tsx b/packages/app/src/session/composer/region.tsx
+index 5659bddf..f203298e 100644
+--- a/packages/app/src/session/composer/region.tsx
++++ b/packages/app/src/session/composer/region.tsx
+@@ -43,6 +43,8 @@ import { SessionFreeLimitPanel, useFreeLimit } from "./free-limit-panel"
+ import { reuseActivityItems, SessionActivityChips, type SessionActivityItem } from "./activity-chips"
+ import { SessionComposerLane, useComposerLaneAlignment } from "./composer-lane"
+ import { SessionTodoPill } from "./todo-pill"
++import { SessionCostPill } from "./cost-pill"
++import { sessionUsage } from "./usage"
+ import { sessionTodos, todoFinished } from "./todos"
+ import { useOpenSessionRoute } from "../session-identity-header"
+ import { resolveSessionComposerSelection } from "./selection"
+@@ -510,6 +512,8 @@ export function ActiveSessionComposerRegion(props: {
+       : [],
+   )
+ 
++  const usage = createMemo(() => sessionUsage(props.session.history.messages(), props.session.data.revertMessageID()))
++
+   const todosVisible = () => todos().length > 0 && !todos().every(todoFinished)
+ 
+   const stop = (item: SessionActivityItem) => {
+@@ -637,6 +641,9 @@ export function ActiveSessionComposerRegion(props: {
+             <Show when={todosVisible()}>
+               <SessionTodoPill todos={todos()} />
+             </Show>
++            <Show when={usage().steps > 0}>
++              <SessionCostPill usage={usage()} />
++            </Show>
+             <SessionPluginPills session={props.view()} screen={props.screen} alignment={alignment} />
+           </SessionComposerLane>
+           <SessionQueuePanel queue={props.model.queue} hidden={props.model.region.state.blocked()} />
+diff --git a/packages/app/src/session/composer/usage.test.ts b/packages/app/src/session/composer/usage.test.ts
+new file mode 100644
+index 00000000..12a9e59f
+--- /dev/null
++++ b/packages/app/src/session/composer/usage.test.ts
+@@ -0,0 +1,40 @@
++import { expect, test } from "bun:test"
++import type { SessionMessageInfo } from "@opencode/client/promise"
++import { formatCost, formatTokens, sessionUsage } from "./usage"
++
++const step = (id: string, cost: number | undefined, input: number, output: number) =>
++  ({
++    id,
++    type: "assistant",
++    cost,
++    tokens: { input, output, reasoning: 0, cache: { read: 0, write: 0 } },
++  }) as unknown as SessionMessageInfo
++
++test("adds up tokens and cost over model steps", () => {
++  const usage = sessionUsage([step("a", 0.5, 100, 50), { id: "u", type: "user" } as never, step("b", 0.25, 10, 5)])
++
++  expect(usage).toEqual({ tokens: 165, input: 110, output: 55, cost: 0.75, steps: 2 })
++})
++
++test("a step with no price still counts tokens", () => {
++  expect(sessionUsage([step("a", undefined, 100, 50)])).toEqual({
++    tokens: 150,
++    input: 100,
++    output: 50,
++    cost: 0,
++    steps: 1,
++  })
++})
++
++test("leaves out reverted messages", () => {
++  expect(sessionUsage([step("a", 1, 10, 10), step("b", 1, 10, 10)], "b").steps).toBe(1)
++})
++
++test("formats numbers", () => {
++  expect(formatTokens(950)).toBe("950")
++  expect(formatTokens(12_400)).toBe("12K")
++  expect(formatTokens(2_500_000)).toBe("2.50M")
++  expect(formatCost(0)).toBe("$0")
++  expect(formatCost(0.004)).toBe("<$0.01")
++  expect(formatCost(1.234)).toBe("$1.23")
++})
+diff --git a/packages/app/src/session/composer/usage.ts b/packages/app/src/session/composer/usage.ts
+new file mode 100644
+index 00000000..76046931
+--- /dev/null
++++ b/packages/app/src/session/composer/usage.ts
+@@ -0,0 +1,48 @@
++import type { SessionMessageInfo } from "@opencode/client/promise"
++
++export type SessionUsage = {
++  /** Input plus output plus reasoning plus cache tokens, across every model step in the session. */
++  tokens: number
++  input: number
++  output: number
++  /** USD, as the server priced each step from the model's price table. 0 when no model had a price. */
++  cost: number
++  steps: number
++}
++
++/** Adds up what the session's model steps and compactions used. Reverted messages after the boundary are left out. */
++export function sessionUsage(messages: readonly SessionMessageInfo[], boundary?: string): SessionUsage {
++  const end = boundary ? messages.findIndex((message) => message.id === boundary) : -1
++  const total: SessionUsage = { tokens: 0, input: 0, output: 0, cost: 0, steps: 0 }
++
++  for (const message of messages.slice(0, end === -1 ? messages.length : end)) {
++    if (message.type !== "assistant" && message.type !== "compaction") continue
++    const tokens = "tokens" in message ? message.tokens : undefined
++    const cost = "cost" in message ? message.cost : undefined
++
++    if (tokens) {
++      total.input += tokens.input
++      total.output += tokens.output
++      total.tokens += tokens.input + tokens.output + tokens.reasoning + tokens.cache.read + tokens.cache.write
++    }
++
++    if (cost) total.cost += cost
++    if (message.type === "assistant" && (tokens || cost)) total.steps += 1
++  }
++
++  return total
++}
++
++export function formatTokens(value: number) {
++  if (value < 1000) return String(Math.round(value))
++  if (value < 1_000_000) return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)}K`
++
++  return `${(value / 1_000_000).toFixed(2)}M`
++}
++
++export function formatCost(value: number) {
++  if (value <= 0) return "$0"
++  if (value < 0.01) return "<$0.01"
++
++  return `$${value.toFixed(value < 10 ? 2 : 1)}`
++}
