@@ -30,6 +30,7 @@ import {
   type SubmitSnapshot,
 } from "./machine"
 import { retryFingerprint } from "./retry"
+import { routeModel, routing } from "./routing"
 import {
   SERVER_PROMPT_STATUS,
   transitionPromptStatus,
@@ -447,7 +448,8 @@ function snapshot(input: ComposerSubmitInput, alternate: boolean, first = false)
     alternate,
     delivery: queueFirst ? "queue" : (input.delivery?.(alternate) ?? "steer"),
     first: queueFirst,
-    selection: currentSelection(input),
+    selection:
+      mode === "normal" ? routeModel(currentSelection(input), text, routing.config()) : currentSelection(input),
     loading: input.adapter.controls().model.loading,
     retry: target.retry.current(),
     id: SessionMessage.ID.create(),

@@ -1460,6 +1460,10 @@ export const dict = {
   "settings.providers.section.popular": "Popular providers",
   "session.autoReview.on": "Auto review: on",
   "session.autoReview.off": "Auto review: off",
+  "session.autoRouting.on": "Routing: simple tasks use {{model}}",
+  "session.autoRouting.off": "Routing: off",
+  "session.autoRouting.hint":
+    "Opt-in. Pick your cheap model, click here to use it for short, simple requests; then pick your main model for everything else. Click again to turn off.",
   "session.autoReview.hint": "After the agent edits files, make it review its work and run the tests once",
   "session.githubSync.sync": "Sync to GitHub",
   "session.githubSync.pull": "Pull",

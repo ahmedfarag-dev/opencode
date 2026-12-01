@@ -47,6 +47,7 @@ import { SessionCostPill } from "./cost-pill"
 import { sessionUsage } from "./usage"
 import { AUTO_REVIEW_TEXT, needsAutoReview } from "./auto-review"
 import { createAutoReviewSwitch } from "./auto-review-switch"
+import { routing } from "./routing"
 import { githubSyncCommand, type GithubSyncKind } from "./github-sync"
 import { SessionMessage } from "@opencode/schema/session-message"
 import { sessionTodos, todoFinished } from "./todos"
@@ -715,6 +716,28 @@ export function ActiveSessionComposerRegion(props: {
               }}
             >
               {language.t(autoReview.enabled() ? "session.autoReview.on" : "session.autoReview.off")}
+            </button>
+            <button
+              type="button"
+              data-component="auto-routing-switch"
+              onClick={() => {
+                const item = local.model.current()
+
+                routing.toggle(item && { providerID: item.provider.id, modelID: item.id })
+              }}
+              title={language.t("session.autoRouting.hint")}
+              style={{
+                "font-size": "12px",
+                padding: "2px 10px",
+                color: routing.config().enabled ? "var(--text-strong)" : "var(--text-weak)",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              {routing.config().enabled
+                ? language.t("session.autoRouting.on", { model: routing.config().cheap?.modelID ?? "" })
+                : language.t("session.autoRouting.off")}
             </button>
             <button
               type="button"
