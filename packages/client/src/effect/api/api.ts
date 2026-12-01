@@ -3135,6 +3135,8 @@ export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly customProvider?: Config.CustomProvider | undefined
   readonly removeProvider?: string | undefined
+  readonly command?: Config.PromptCommand | undefined
+  readonly removeCommand?: string | undefined
 }
 export type ExperimentalConfigUpdateOutput = void
 export type ExperimentalConfigUpdateOperation<E = never> = (

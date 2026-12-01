@@ -41,5 +41,14 @@ export function apply(text: string, patch: Patch): string {
       models: Object.fromEntries(provider.models.map((model) => [model, { name: model }])),
     })
   }
+  if (patch.removeCommand !== undefined) edit(["commands", patch.removeCommand], undefined)
+  if (patch.command) {
+    if (!patch.command.template.trim()) throw new Error("Prompt text is required")
+    const description = patch.command.description?.trim()
+    edit(["commands", patch.command.name], {
+      template: patch.command.template,
+      ...(description ? { description } : {}),
+    })
+  }
   return result
 }

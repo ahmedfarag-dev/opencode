@@ -20,6 +20,7 @@ import { SettingsServerSwitcher } from "./servers/switcher"
 import { SettingsServerUnavailable } from "./servers/unavailable"
 import { useSettingsServers, useSettingsServersLoaded } from "./servers/inventory"
 import { serverPagesConnection } from "./servers/machine"
+import { SettingsPrompts } from "./prompts/settings-prompts"
 import { SettingsWorkspaces } from "./workspaces/workspaces"
 import { useWorkspacesPrefetch } from "./workspaces/queries"
 import { SettingsProjects } from "./workspaces/projects"
@@ -46,6 +47,7 @@ const serverTabs = [
   { value: "providers", icon: pageIcons.providers, label: "settings.providers.title" },
   { value: "models", icon: pageIcons.models, label: "settings.models.title" },
   { value: "extensions", icon: pageIcons.extensions, label: "settings.tab.extensions" },
+  { value: "prompts", icon: pageIcons.prompts, label: "settings.prompts.title" },
   { value: "projects", icon: pageIcons.projects, label: "settings.tab.projects" },
   { value: "workspaces", icon: pageIcons.workspaces, label: "settings.tab.workspaces" },
 ] as const
@@ -55,6 +57,7 @@ const serverPages = {
   providers: { title: "settings.providers.title", description: "settings.providers.description" },
   models: { title: "settings.models.title", description: "settings.models.description" },
   extensions: { title: "settings.tab.extensions", description: "settings.extensions.description" },
+  prompts: { title: "settings.prompts.title", description: "settings.prompts.description" },
   projects: { title: "settings.projects.title", description: "settings.projects.description" },
   workspaces: { title: "settings.tab.workspaces", description: "settings.workspaces.description" },
 } as const
@@ -319,6 +322,9 @@ function RootSettings() {
                 headerAction={<SettingsServerSwitcher />}
                 onSubtab={(value) => surface.subtab(value)}
               />
+            </SettingsPanel>
+            <SettingsPanel value="prompts">
+              <SettingsPrompts headerAction={<SettingsServerSwitcher />} />
             </SettingsPanel>
             <SettingsPanel value="projects">
               <SettingsProjects

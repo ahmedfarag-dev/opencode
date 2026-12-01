@@ -5360,6 +5360,8 @@ export type ExperimentalConfigUpdateInput = {
     | { readonly id: string; readonly name: string; readonly baseURL: string; readonly models: ReadonlyArray<string> }
     | undefined
   readonly removeProvider?: string | undefined
+  readonly command?: { readonly name: string; readonly template: string; readonly description?: string } | undefined
+  readonly removeCommand?: string | undefined
 }
 
 export type ExperimentalConfigUpdateOutput = void

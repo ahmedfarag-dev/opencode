@@ -2174,6 +2174,8 @@ export function make(options: ClientOptions) {
                 shell: input?.["shell"],
                 customProvider: input?.["customProvider"],
                 removeProvider: input?.["removeProvider"],
+                command: input?.["command"],
+                removeCommand: input?.["removeCommand"],
               },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],

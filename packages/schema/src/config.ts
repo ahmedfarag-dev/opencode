@@ -129,12 +129,24 @@ export const CustomProvider = Schema.Struct({
 }).annotate({ identifier: "Config.CustomProvider" })
 export interface CustomProvider extends Schema.Schema.Type<typeof CustomProvider> {}
 
+/** A saved prompt: a slash command whose template is sent to the model. */
+export const PromptCommand = Schema.Struct({
+  name: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9_.-]{0,59}$/u)),
+  template: Schema.String,
+  description: Schema.String.pipe(optional),
+}).annotate({ identifier: "Config.PromptCommand" })
+export interface PromptCommand extends Schema.Schema.Type<typeof PromptCommand> {}
+
 export const Patch = Schema.Struct({
   shell: Schema.NullOr(Schema.String).pipe(optional),
   /** Adds or replaces this provider under `providers` in the global config. */
   customProvider: CustomProvider.pipe(optional),
   /** Removes the provider with this id from the global config. */
   removeProvider: Schema.String.pipe(optional),
+  /** Adds or replaces this command under `commands` in the global config. */
+  command: PromptCommand.pipe(optional),
+  /** Removes the command with this name from the global config. */
+  removeCommand: Schema.String.pipe(optional),
 }).annotate({ identifier: "Config.Patch" })
 export interface Patch extends Schema.Schema.Type<typeof Patch> {}
 

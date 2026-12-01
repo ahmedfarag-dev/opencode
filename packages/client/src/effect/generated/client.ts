@@ -2292,6 +2292,8 @@ const EndpointExperimentalConfigUpdate = (raw: RawClient["server.config"]) => (i
         shell: input?.["shell"],
         customProvider: input?.["customProvider"],
         removeProvider: input?.["removeProvider"],
+        command: input?.["command"],
+        removeCommand: input?.["removeCommand"],
       },
     }).pipe(Effect.mapError(mapClientError)),
   )

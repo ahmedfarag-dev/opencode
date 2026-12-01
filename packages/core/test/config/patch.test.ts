@@ -51,4 +51,19 @@ describe("ConfigPatch", () => {
     expect(() => ConfigPatch.apply("{}", { customProvider: { ...provider, models: [" "] } })).toThrow("model")
     expect(() => ConfigPatch.apply("{}", { customProvider: { ...provider, name: " " } })).toThrow("name")
   })
+
+  test("adds, replaces and removes a saved prompt as a command", () => {
+    const first = ConfigPatch.apply('{ "shell": "bash" }\n', {
+      command: { name: "fix.bug", template: "Fix this: $ARGUMENTS", description: "Bug fix" },
+    })
+    expect(parse(first).commands["fix.bug"]).toEqual({ template: "Fix this: $ARGUMENTS", description: "Bug fix" })
+    expect(parse(first).shell).toBe("bash")
+    const second = ConfigPatch.apply(first, { command: { name: "fix.bug", template: "New" } })
+    expect(parse(second).commands["fix.bug"]).toEqual({ template: "New" })
+    expect(parse(ConfigPatch.apply(second, { removeCommand: "fix.bug" })).commands?.["fix.bug"]).toBeUndefined()
+  })
+
+  test("rejects an empty prompt", () => {
+    expect(() => ConfigPatch.apply("{}", { command: { name: "a", template: "  " } })).toThrow("Prompt")
+  })
 })
