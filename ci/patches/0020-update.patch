@@ -1,0 +1,149 @@
+diff --git a/packages/app/src/session/composer/studio.css b/packages/app/src/session/composer/studio.css
+index d427ddde..21e106d6 100644
+--- a/packages/app/src/session/composer/studio.css
++++ b/packages/app/src/session/composer/studio.css
+@@ -23,7 +23,18 @@
+ /* Studio dialog */
+ [data-component="studio-dialog"] {
+   padding: 20px 24px 24px;
+-  min-width: min(860px, 92vw);
++  width: 100%;
++  box-sizing: border-box;
++  min-width: 0;
++  overflow-x: hidden;
++}
++[data-component="studio-dialog"] div {
++  flex-wrap: wrap;
++  min-width: 0;
++}
++[data-component="studio-dialog"] p,
++[data-component="studio-dialog"] span {
++  overflow-wrap: anywhere;
+ }
+ [data-component="studio-dialog"] [data-slot="studio-title"] {
+   font-size: 18px;
+diff --git a/packages/desktop/electron-builder.config.test.ts b/packages/desktop/electron-builder.config.test.ts
+index 80f20b2f..32997997 100644
+--- a/packages/desktop/electron-builder.config.test.ts
++++ b/packages/desktop/electron-builder.config.test.ts
+@@ -54,7 +54,10 @@ test.each(channels)("channel identity for $channel", ({ channel, appId, feed })
+   // Every published channel updates from its own feed on the update service.
+   expect(config.publish).toEqual({
+     provider: "generic",
+-    url: `https://opencode.ai/update/api/${feed}/desktop/opencode/`,
++    url:
++      channel === "dev"
++        ? "https://github.com/ahmedfarag-dev/opencode/releases/latest/download/"
++        : `https://opencode.ai/update/api/${feed}/desktop/opencode/`,
+     channel: "latest",
+   })
+   expect(config.extraMetadata?.desktopName).toBe(`${appId}.desktop`)
+@@ -215,39 +218,48 @@ test("trims external dependencies without excluding runtime files", () => {
+ 
+ // The loader finds its binding beside it or, as an isolated install may lay it out, nested under it.
+ test.each([
+-  ["darwin", "arm64", "darwin-arm64", "beside"], ["darwin", "x64", "darwin-x64", "beside"],
+-  ["win32", "arm64", "win32-arm64-msvc", "beside"], ["win32", "x64", "win32-x64-msvc", "beside"],
+-  ["win32", "x64", "win32-x64-msvc", "nested"], ["darwin", "arm64", "darwin-arm64", "nested"],
+-] as const)("packaging %s/%s requires its unpacked preview addon, %s the loader", async (platform, arch, binding, layout) => {
+-  const resources = await realpath(await mkdtemp(path.join(os.tmpdir(), "preview-pack-")))
+-  const modules = path.join(resources, "app.asar.unpacked/node_modules")
+-  const name = `@yuuang/ffi-rs-${binding}`
+-  const pkg = path.join(layout === "nested" ? path.join(modules, "ffi-rs/node_modules") : modules, name)
+-  const addon = `ffi-rs.${binding}.node`
++  ["darwin", "arm64", "darwin-arm64", "beside"],
++  ["darwin", "x64", "darwin-x64", "beside"],
++  ["win32", "arm64", "win32-arm64-msvc", "beside"],
++  ["win32", "x64", "win32-x64-msvc", "beside"],
++  ["win32", "x64", "win32-x64-msvc", "nested"],
++  ["darwin", "arm64", "darwin-arm64", "nested"],
++] as const)(
++  "packaging %s/%s requires its unpacked preview addon, %s the loader",
++  async (platform, arch, binding, layout) => {
++    const resources = await realpath(await mkdtemp(path.join(os.tmpdir(), "preview-pack-")))
++    const modules = path.join(resources, "app.asar.unpacked/node_modules")
++    const name = `@yuuang/ffi-rs-${binding}`
++    const pkg = path.join(layout === "nested" ? path.join(modules, "ffi-rs/node_modules") : modules, name)
++    const addon = `ffi-rs.${binding}.node`
++
++    try {
++      await Bun.write(
++        path.join(modules, "ffi-rs/package.json"),
++        JSON.stringify({ main: "index.js", optionalDependencies: { [name]: "1.3.7" } }),
++      )
++      await Bun.write(path.join(modules, "ffi-rs/index.js"), "module.exports = {}")
++      await Bun.write(path.join(pkg, "package.json"), JSON.stringify({ main: addon, version: "1.3.7" }))
++
++      if (platform === process.platform && arch === process.arch) {
++        const source = createRequire(import.meta.resolve("ffi-rs")).resolve(name)
++        await cp(source, path.join(pkg, addon))
++        await verifyPreviewBinding(resources, platform, arch)
++        // A binding of another version than the loader declares is not the one it was built against.
++        await Bun.write(path.join(pkg, "package.json"), JSON.stringify({ main: addon, version: "1.3.2" }))
++        await expect(verifyPreviewBinding(resources, platform, arch)).rejects.toThrow(addon)
++        await Bun.write(path.join(pkg, "package.json"), JSON.stringify({ main: addon, version: "1.3.7" }))
++        await rm(path.join(pkg, addon))
++      }
+ 
+-  try {
+-    await Bun.write(path.join(modules, "ffi-rs/package.json"), JSON.stringify({ main: "index.js", optionalDependencies: { [name]: "1.3.7" } }))
+-    await Bun.write(path.join(modules, "ffi-rs/index.js"), "module.exports = {}")
+-    await Bun.write(path.join(pkg, "package.json"), JSON.stringify({ main: addon, version: "1.3.7" }))
+-
+-    if (platform === process.platform && arch === process.arch) {
+-      const source = createRequire(import.meta.resolve("ffi-rs")).resolve(name)
+-      await cp(source, path.join(pkg, addon))
+-      await verifyPreviewBinding(resources, platform, arch)
+-      // A binding of another version than the loader declares is not the one it was built against.
+-      await Bun.write(path.join(pkg, "package.json"), JSON.stringify({ main: addon, version: "1.3.2" }))
+       await expect(verifyPreviewBinding(resources, platform, arch)).rejects.toThrow(addon)
+-      await Bun.write(path.join(pkg, "package.json"), JSON.stringify({ main: addon, version: "1.3.7" }))
+-      await rm(path.join(pkg, addon))
++      await Bun.write(path.join(pkg, addon), "not a native library")
++      await expect(verifyPreviewBinding(resources, platform, arch)).rejects.toThrow(addon)
++    } finally {
++      await rm(resources, { recursive: true, force: true })
+     }
+-
+-    await expect(verifyPreviewBinding(resources, platform, arch)).rejects.toThrow(addon)
+-    await Bun.write(path.join(pkg, addon), "not a native library")
+-    await expect(verifyPreviewBinding(resources, platform, arch)).rejects.toThrow(addon)
+-  } finally {
+-    await rm(resources, { recursive: true, force: true })
+-  }
+-})
++  },
++)
+ 
+ // Linux names an open file through /proc, so a Linux package loads no binding and needs none.
+ test.each(["arm64", "x64"] as const)("packaging linux/%s needs no preview addon", async (arch) => {
+diff --git a/packages/desktop/electron-builder.config.ts b/packages/desktop/electron-builder.config.ts
+index c874807d..b0558fa3 100644
+--- a/packages/desktop/electron-builder.config.ts
++++ b/packages/desktop/electron-builder.config.ts
+@@ -245,7 +245,8 @@ export function getConfig() {
+         productName: "AI Code Studio",
+         publish: {
+           provider: "generic",
+-          url: "https://opencode.ai/update/api/dev/desktop/opencode/",
++          // GitHub serves the newest non-prerelease build's latest.yml and installer under this stable path.
++          url: "https://github.com/ahmedfarag-dev/opencode/releases/latest/download/",
+           channel: "latest",
+         },
+         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
+diff --git a/packages/session-ui/src/timeline-next/row.tsx b/packages/session-ui/src/timeline-next/row.tsx
+index 6e752a82..fe7fcbfc 100644
+--- a/packages/session-ui/src/timeline-next/row.tsx
++++ b/packages/session-ui/src/timeline-next/row.tsx
+@@ -461,7 +461,10 @@ export function createNextTimelineRowRenderer(input: {
+             onToolOpenChange={(id, open) => input.disclosure.set(`${row().group.key}:tool:${id}`, open)}
+             fileOpen={(path) => input.disclosure.value(`patch:${path}`) ?? diffOpens(input.timelineDetail())}
+             onFileOpenChange={(path, open) => input.disclosure.set(`patch:${path}`, open)}
+-            open={input.disclosure.value(key()) ?? parts().some((part) => (part as { name?: string }).name === "shell")}
++            open={
++              input.disclosure.value(key()) ??
++              parts().some((part) => /shell|bash|exec/i.test(String((part as { name?: string }).name ?? "")))
++            }
+             onOpenChange={(open) => input.disclosure.set(key(), open)}
+             onSizeChange={onSizeChange}
+             onRevealShell={input.revealPart}
