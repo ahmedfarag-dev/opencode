@@ -1,13 +1,11 @@
 diff --git a/packages/app/src/session/composer/region.tsx b/packages/app/src/session/composer/region.tsx
-index d6a90f17..9aac0f21 100644
+index cf3e16c2..9aac0f21 100644
 --- a/packages/app/src/session/composer/region.tsx
 +++ b/packages/app/src/session/composer/region.tsx
-@@ -47,7 +47,8 @@ import { SessionCostPill } from "./cost-pill"
- import { sessionUsage } from "./usage"
+@@ -48,6 +48,7 @@ import { sessionUsage } from "./usage"
  import { AUTO_REVIEW_TEXT, needsAutoReview } from "./auto-review"
  import { createAutoReviewSwitch } from "./auto-review-switch"
--import { routing } from "./routing"
-+import { routing } from "@/composer/routing"
+ import { routing } from "@/composer/routing"
 +import { StudioDialog } from "./studio-dialog"
  import { githubSyncCommand, type GithubSyncKind } from "./github-sync"
  import { SessionMessage } from "@opencode/schema/session-message"
