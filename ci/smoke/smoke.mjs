@@ -139,14 +139,15 @@ await step("sync button", async () => {
 
 await step("agent picker: plan and advisor", async () => {
   await page.keyboard.press("Escape")
-  await page.getByRole("button", { name: "Build", exact: true }).last().click({ timeout: 6000 })
-  await sleep(1000)
-  await shot("agent-menu")
-  const names = await page.evaluate(() => [...document.querySelectorAll('[role=option],[role=menuitem],[role=menuitemradio]')].map((e) => e.innerText.trim().replace(/\s+/g, " ")).slice(0, 20))
-  log("agent menu items: " + names.join(" ; "))
-  await clickText("Advisor", { exact: true })
-  await sleep(1500)
-  await shot("advisor-selected")
+  const box = page.locator('[contenteditable="true"], textarea').first()
+  await box.click({ timeout: 5000 })
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Control+.")
+    await sleep(1200)
+    const cur = await page.evaluate(() => [...document.querySelectorAll("button,[data-component]")].map((e) => (e.innerText || "").trim()).filter((t) => /^(Build|Plan|Advisor|Explore|General)/.test(t)).slice(0, 6).join(" ; "))
+    log("agent cycle " + i + ": " + cur)
+    await shot("agent-cycle-" + i)
+  }
 })
 
 await step("slash commands", async () => {
