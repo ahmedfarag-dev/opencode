@@ -31,35 +31,31 @@ jobs:
           npm init -y | Out-Null
           npm i playwright-core
           Pop-Location
-      - name: Start the screen recording
+      - name: Enable the debug port in the unzipped copy (the shipped build disables it outside debug builds)
+        shell: pwsh
+        run: |
+          npx -y @electron/asar extract app/resources/app.asar asar-src
+          $f = "asar-src/out/main/index.js"
+          $t = Get-Content $f -Raw
+          $old = 'function N(e){return!e.packaged||e.channel===`beta`}'
+          if (-not $t.Contains($old)) { throw "debugBuild marker not found" }
+          $t = $t.Replace($old, 'function N(e){return!0}')
+          Set-Content $f $t -NoNewline
+          npx -y @electron/asar pack asar-src app/resources/app.asar --unpack "*.node"
+          "patched" | Out-File smoke-out/patch-step.log
+      - name: Install ffmpeg
         continue-on-error: true
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Continue'
-          $log = "smoke-out/record-step.log"
-          (Get-Command ffmpeg -ErrorAction SilentlyContinue | Out-String) | Out-File $log
-          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress 2>&1 | Out-File $log -Append }
-          $env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')
-          $ff = (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source
-          "ffmpeg at: $ff" | Out-File $log -Append
-          $a = '-y -f gdigrab -framerate 8 -i desktop -vf scale=1280:-2 -c:v libx264 -preset veryfast -crf 32 -pix_fmt yuv420p -movflags +frag_keyframe+empty_moov -t 600 smoke-out/session.mp4'
-          Start-Process -FilePath $ff -ArgumentList $a -RedirectStandardError smoke-out/ffmpeg.log -WindowStyle Hidden
-          Start-Sleep -Seconds 5
-          "started" | Out-File $log -Append
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
       - name: Run the smoke test
         continue-on-error: true
         shell: pwsh
         env:
+          OPENCODE_DESKTOP_REMOTE_DEBUGGING_PORT: "9222"
           APP_DIR: ${{ github.workspace }}\app
           OUT_DIR: ${{ github.workspace }}\smoke-out
         run: node pw/smoke.mjs
-      - name: Stop the recording
-        if: always()
-        shell: pwsh
-        run: |
-          Stop-Process -Name ffmpeg -ErrorAction SilentlyContinue
-          Start-Sleep -Seconds 3
-          Get-ChildItem smoke-out | Select-Object Name,Length
       - name: Publish results as a release (so they can be downloaded)
         if: always()
         shell: pwsh
