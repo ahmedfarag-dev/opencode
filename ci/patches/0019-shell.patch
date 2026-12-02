@@ -1,0 +1,13 @@
+diff --git a/packages/session-ui/src/timeline-next/row.tsx b/packages/session-ui/src/timeline-next/row.tsx
+index 031ad4d8..6e752a82 100644
+--- a/packages/session-ui/src/timeline-next/row.tsx
++++ b/packages/session-ui/src/timeline-next/row.tsx
+@@ -461,7 +461,7 @@ export function createNextTimelineRowRenderer(input: {
+             onToolOpenChange={(id, open) => input.disclosure.set(`${row().group.key}:tool:${id}`, open)}
+             fileOpen={(path) => input.disclosure.value(`patch:${path}`) ?? diffOpens(input.timelineDetail())}
+             onFileOpenChange={(path, open) => input.disclosure.set(`patch:${path}`, open)}
+-            open={input.disclosure.value(key()) === true}
++            open={input.disclosure.value(key()) ?? parts().some((part) => (part as { name?: string }).name === "shell")}
+             onOpenChange={(open) => input.disclosure.set(key(), open)}
+             onSizeChange={onSizeChange}
+             onRevealShell={input.revealPart}
