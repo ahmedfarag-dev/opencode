@@ -1,0 +1,42 @@
+diff --git a/ci/smoke/smoke.mjs b/ci/smoke/smoke.mjs
+index a494161..46697f4 100644
+--- a/ci/smoke/smoke.mjs
++++ b/ci/smoke/smoke.mjs
+@@ -176,11 +176,12 @@ await step("themes", async () => {
+         await page.locator('[data-component="studio-open"]').click({ timeout: 5000 }).catch(() => {}); await sleep(1500)
+         await shot(`theme-${id}-studio`)
+         await page.keyboard.press("Escape"); await sleep(500)
++        const tabText = await page.evaluate(() => { const bs = [...document.querySelectorAll("button,[role=tab],a")]; const i = bs.findIndex((b) => (b.getAttribute("aria-label") || b.innerText || "").trim() === "Close tab"); return i > 0 ? bs[i - 1].innerText.trim().replace(/^D\s+/, "") : "" }).catch(() => "")
+         await page.getByRole("button", { name: "Home" }).first().click({ timeout: 5000 }).catch((e) => log("home click failed " + e.message.slice(0, 80)))
+         await sleep(3000)
+         await shot(`theme-${id}-home`)
+         await page.goBack().catch(() => {}); await sleep(3000)
+-        if (!(await page.locator('[data-component="studio-open"]').count())) { await page.getByText("Single-word ready reply").first().click({ timeout: 4000 }).catch((e) => log("tab click failed " + e.message.slice(0, 60))); await sleep(2500) }
++        if (!(await page.locator('[data-component="studio-open"]').count())) { await page.getByText(tabText || "Session", { exact: true }).first().click({ timeout: 4000 }).catch((e) => log("tab click failed " + e.message.slice(0, 60))); await sleep(2500) }
+       }
+     }
+   }
+@@ -234,6 +235,23 @@ await step("settings", async () => {
+ for (const dir of [path.join(process.env.APPDATA || "", "AI Code Studio", "logs"), path.join(process.env.APPDATA || "", "AI Code Studio")]) {
+   try { for (const f of fs.readdirSync(dir)) { const fp = path.join(dir, f); if (fs.statSync(fp).isFile() && /log|txt/i.test(f)) { const hits = fs.readFileSync(fp, "utf8").split("\n").filter((l) => /updat/i.test(l)).slice(-25); if (hits.length) log(`UPDATER LOG ${fp}:\n` + hits.join("\n").slice(0, 3500)) } } } catch {}
+ }
++await step("in-app update", async () => {
++  await page.keyboard.press("Escape")
++  const ub = page.getByRole("button", { name: /^Update$/ }).first()
++  const present = await ub.count()
++  log("update button present: " + present)
++  if (!present) return
++  await shot("update-available")
++  await ub.click({ timeout: 5000 })
++  for (let i = 0; i < 12; i++) {
++    await sleep(10000)
++    const t = await page.evaluate(() => document.body.innerText.slice(0, 600).replace(/\n+/g, " | ")).catch(() => "page gone")
++    log(`update t+${(i + 1) * 10}s: ${t.slice(0, 300)} | exited=${exited}`)
++    if (i === 1 || i === 5) await shot("update-progress-" + i)
++    if (exited !== undefined) break
++  }
++})
++
+ log(`console/page errors (${errors.length}):\n${errors.slice(0, 25).join("\n")}`)
+ const crash = path.join(process.env.APPDATA || "", "AI Code Studio", "logs", "crash.log")
+ log(`crash.log exists: ${fs.existsSync(crash)}${fs.existsSync(crash) ? "\n" + fs.readFileSync(crash, "utf8").slice(0, 2000) : ""}`)
