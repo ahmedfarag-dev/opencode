@@ -180,7 +180,7 @@ await step("themes", async () => {
         await sleep(3000)
         await shot(`theme-${id}-home`)
         await page.goBack().catch(() => {}); await sleep(3000)
-        if (!(await page.locator('[data-component="studio-open"]').count())) { await page.locator("button, a, [role=tab]").filter({ hasText: /^\s*(D\s+)?Session\s*$/ }).first().click({ timeout: 4000 }).catch((e) => log("tab click failed " + e.message.slice(0, 60))); await sleep(2500) }
+        if (!(await page.locator('[data-component="studio-open"]').count())) { await page.getByText("Single-word ready reply").first().click({ timeout: 4000 }).catch((e) => log("tab click failed " + e.message.slice(0, 60))); await sleep(2500) }
       }
     }
   }
