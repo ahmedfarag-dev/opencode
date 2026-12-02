@@ -1,0 +1,16 @@
+diff --git a/packages/session-ui/src/timeline-next/row.tsx b/packages/session-ui/src/timeline-next/row.tsx
+index fe7fcbfc..6311c38c 100644
+--- a/packages/session-ui/src/timeline-next/row.tsx
++++ b/packages/session-ui/src/timeline-next/row.tsx
+@@ -463,7 +463,10 @@ export function createNextTimelineRowRenderer(input: {
+             onFileOpenChange={(path, open) => input.disclosure.set(`patch:${path}`, open)}
+             open={
+               input.disclosure.value(key()) ??
+-              parts().some((part) => /shell|bash|exec/i.test(String((part as { name?: string }).name ?? "")))
++              parts().some(
++                (part) =>
++                  part.type === "shell" || /shell|bash|exec/i.test(String((part as { name?: string }).name ?? "")),
++              )
+             }
+             onOpenChange={(open) => input.disclosure.set(key(), open)}
+             onSizeChange={onSizeChange}
