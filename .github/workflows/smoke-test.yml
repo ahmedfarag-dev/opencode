@@ -4,7 +4,7 @@ on:
     inputs:
       tag:
         description: Release tag to test
-        default: build-15
+        default: build-16
 permissions:
   contents: write
 jobs:
