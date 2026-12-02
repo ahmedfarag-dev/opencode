@@ -17,6 +17,13 @@ for (const args of [["--version"], ["--help"]]) {
   log(`CLI ${args.join(" ")} -> exit ${r.status} ${r.error ? "error " + r.error.message : ""}\n${(r.stdout || "").slice(0, 800)}${(r.stderr || "").slice(0, 400)}`)
 }
 
+// screen recording (stopped with "q" so the mp4 is finished properly)
+const rec = spawn("ffmpeg", ["-y", "-f", "gdigrab", "-framerate", "8", "-i", "desktop", "-vf", "scale=1280:-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p", path.join(out, "session.mp4")], { stdio: ["pipe", "ignore", fs.openSync(path.join(out, "ffmpeg.log"), "w")] })
+rec.on("error", (e) => log(`ffmpeg failed to start: ${e.message}`))
+const stopRecording = () => new Promise((resolve) => { rec.on("exit", resolve); try { rec.stdin.write("q\n") } catch { resolve() } setTimeout(resolve, 15000) })
+process.on("exit", () => {})
+await sleep(3000)
+
 // 2. the app
 const exe = path.join(app, "AI Code Studio.exe")
 const child = spawn(exe, ["--remote-debugging-port=9222"], { env: { ...process.env, ELECTRON_ENABLE_LOGGING: "1" }, stdio: ["ignore", fs.openSync(path.join(out, "app-stdout.log"), "w"), fs.openSync(path.join(out, "app-stderr.log"), "w")] })
@@ -29,7 +36,7 @@ for (let i = 0; i < 60 && !up; i++) {
   try { up = (await fetch("http://127.0.0.1:9222/json/version")).ok } catch {}
 }
 log(`APP debug port up: ${up}`)
-if (!up) process.exit(0)
+if (!up) { await stopRecording(); process.exit(0) }
 
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222")
 const errors = []
@@ -87,6 +94,7 @@ log(`console/page errors (${errors.length}):\n${errors.slice(0, 25).join("\n")}`
 const crash = path.join(process.env.APPDATA || "", "AI Code Studio", "logs", "crash.log")
 log(`crash.log exists: ${fs.existsSync(crash)}${fs.existsSync(crash) ? "\n" + fs.readFileSync(crash, "utf8").slice(0, 2000) : ""}`)
 log(`app still running: ${exited === undefined}`)
+await stopRecording()
 await browser.close().catch(() => {})
 child.kill()
 process.exit(0)
