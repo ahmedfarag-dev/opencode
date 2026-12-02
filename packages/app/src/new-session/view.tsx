@@ -102,6 +102,7 @@ export function NewSessionView(props: {
         />
         <div class="absolute inset-x-0 top-[25.375%] flex justify-center px-6">
           <div class={NEW_SESSION_CONTENT_WIDTH}>
+            <div data-component="brand-title">AI Code Studio</div>
             <NewSessionWordmark
               ref={setLogo}
               state={wordmark}

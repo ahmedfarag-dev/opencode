@@ -2236,6 +2236,7 @@ ToolRegistry.register({
         hasContent={count() > 0 || !!error() || outputHere()}
         compact
         allowOpenWhilePending
+        defaultOpen
         locked={flat() || props.locked}
         open={flat() ? true : props.open}
         forceOpen={flat() || props.forceOpen}
@@ -2627,6 +2628,7 @@ ToolRegistry.register({
         hasContent
         compact
         allowOpenWhilePending
+        defaultOpen
         trigger={(open) => (
           <div data-slot="basic-tool-tool-info-structured">
             <div data-slot="basic-tool-tool-info-main">

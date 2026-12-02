@@ -9,7 +9,6 @@ import { resolveThemeVariantV2, themeV2ToCss } from "./v2/resolve"
 import type { DesktopTheme } from "./types"
 import {
   createThemeState,
-  DEFAULT_THEME_ID,
   parseColorScheme,
   selectColorScheme,
   selectMode,
@@ -66,6 +65,9 @@ function knownThemes() {
 const names = new Map(
   Object.entries({
     "oc-2": "OpenCode",
+    "ai-obsidian": "Obsidian & Indigo (default)",
+    "ai-paper": "Paper",
+    "ai-aurora": "Aurora",
     alabaster: "Alabaster",
     amoled: "AMOLED",
     aura: "Aura",
@@ -220,8 +222,8 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
   }) => {
     // An id no theme has yet stays selected until `settle`: a registered theme can arrive after startup.
     const initial = createThemeState({
-      themeId: read(STORAGE_KEYS.THEME_ID) || props.defaultTheme || DEFAULT_THEME_ID,
-      scheme: parseColorScheme(read(STORAGE_KEYS.COLOR_SCHEME)),
+      themeId: read(STORAGE_KEYS.THEME_ID) || props.defaultTheme || "ai-obsidian",
+      scheme: parseColorScheme(read(STORAGE_KEYS.COLOR_SCHEME) ?? "dark"),
       systemMode: getSystemMode(),
       defaultTheme: oc2Theme,
       bundled: knownThemes(),

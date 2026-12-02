@@ -1,0 +1,35 @@
+{
+  "$schema": "https://opencode.ai/desktop-theme.json",
+  "name": "Obsidian & Indigo",
+  "id": "ai-obsidian",
+  "light": {
+    "palette": {
+      "neutral": "#fcf8ff",
+      "ink": "#1b1b24",
+      "primary": "#3525cd",
+      "interactive": "#3525cd",
+      "accent": "#3525cd",
+      "success": "#2fb67c",
+      "warning": "#e0a21a",
+      "error": "#e5484d",
+      "info": "#4c8dff",
+      "diffAdd": "#2fb67c",
+      "diffDelete": "#e5484d"
+    }
+  },
+  "dark": {
+    "palette": {
+      "neutral": "#13131a",
+      "ink": "#e4e4ee",
+      "primary": "#7c7cf0",
+      "interactive": "#7c7cf0",
+      "accent": "#7c7cf0",
+      "success": "#2fb67c",
+      "warning": "#e0a21a",
+      "error": "#e5484d",
+      "info": "#4c8dff",
+      "diffAdd": "#2fb67c",
+      "diffDelete": "#e5484d"
+    }
+  }
+}

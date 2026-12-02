@@ -34,6 +34,8 @@ import type { SessionScreenLayout } from "../screen-layout"
 import { syncPromptModel } from "../session-model-helpers"
 import type { SessionTimelineInteraction } from "../timeline/interaction"
 import { createSessionRevert } from "../revert"
+import { useTheme } from "@opencode/ui/theme/context"
+import "./studio.css"
 import { useSessionFork } from "../fork"
 import { SessionComposerRegion } from "./session-composer-region"
 import { createSessionComposerController, type SessionComposerController } from "./controller"
@@ -450,6 +452,8 @@ export function ActiveSessionComposerRegion(props: {
   const dialog = useDialog()
   const local = useLocal()
   const openRoute = useOpenSessionRoute()
+  const theme = useTheme()
+  const revert = createSessionRevert({ session: props.session, setActiveMessage: () => {} })
 
   // Only the server's LocationNotFoundError for the session's own Location replaces the composer.
   // A refetched session info (on reconnect) must not remount the keyed view and close its open menu.
@@ -763,6 +767,26 @@ export function ActiveSessionComposerRegion(props: {
               data-component="studio-bar"
               style={{ display: "flex", "flex-wrap": "wrap", "align-items": "center", "pointer-events": "auto" }}
             >
+              <Show when={revert.canUndo()}>
+                <button
+                  type="button"
+                  data-component="undo-last-change"
+                  onClick={() => revert.undo()}
+                  title="Undo the last agent change (restores the files it edited)"
+                  style={{ "font-size": "12px", color: "var(--text-strong)", cursor: "pointer" }}
+                >
+                  Undo last change
+                </button>
+              </Show>
+              <button
+                type="button"
+                data-component="theme-toggle"
+                onClick={() => theme.setColorScheme(theme.mode() === "dark" ? "light" : "dark")}
+                title="Switch between dark and light"
+                style={{ "font-size": "12px", color: "var(--text-strong)", cursor: "pointer" }}
+              >
+                {theme.mode() === "dark" ? "Light mode" : "Dark mode"}
+              </button>
               <button
                 type="button"
                 data-component="auto-review-switch"

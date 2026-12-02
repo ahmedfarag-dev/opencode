@@ -1,0 +1,35 @@
+{
+  "$schema": "https://opencode.ai/desktop-theme.json",
+  "name": "Aurora",
+  "id": "ai-aurora",
+  "light": {
+    "palette": {
+      "neutral": "#eefaf7",
+      "ink": "#0b2a2a",
+      "primary": "#0f9e7b",
+      "interactive": "#0f9e7b",
+      "accent": "#0f9e7b",
+      "success": "#2fb67c",
+      "warning": "#e0a21a",
+      "error": "#e5484d",
+      "info": "#4c8dff",
+      "diffAdd": "#2fb67c",
+      "diffDelete": "#e5484d"
+    }
+  },
+  "dark": {
+    "palette": {
+      "neutral": "#0a1f24",
+      "ink": "#eafaf6",
+      "primary": "#2ee6b6",
+      "interactive": "#2ee6b6",
+      "accent": "#2ee6b6",
+      "success": "#2fb67c",
+      "warning": "#e0a21a",
+      "error": "#e5484d",
+      "info": "#4c8dff",
+      "diffAdd": "#2fb67c",
+      "diffDelete": "#e5484d"
+    }
+  }
+}

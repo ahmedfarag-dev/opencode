@@ -45,6 +45,7 @@ export function ShellTool(props: ToolProps) {
       hasContent
       compact
       allowOpenWhilePending
+      defaultOpen
       trigger={(open) => (
         <div data-slot="basic-tool-tool-info-structured">
           <div data-slot="basic-tool-tool-info-main">
