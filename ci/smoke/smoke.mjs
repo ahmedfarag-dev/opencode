@@ -61,34 +61,116 @@ const shot = async (name) => {
   log(`--- ${name}\nTEXT: ${text.replace(/\n+/g, " | ")}\nBUTTONS: ${buttons.join(" ; ")}`)
 }
 
-await sleep(15000)
-await shot("main-window")
+await sleep(12000)
+await shot("home-screen")
 
-// try to reach a session view: click a project / new session entry if one is offered
-for (const label of [/new session/i, /^new$/i, /open project/i, /get started/i, /continue/i]) {
-  const target = page.getByText(label).first()
-  if (await target.count().catch(() => 0)) {
-    log(`clicking ${label}`)
-    await target.click({ timeout: 5000 }).catch((e) => log(`click failed: ${e.message.slice(0, 120)}`))
-    await sleep(4000)
-    await shot(`after-${String(label).replace(/\W/g, "")}`)
+// a tiny local web page so the live preview has something to show
+import http from "node:http"
+http.createServer((req, res) => { res.setHeader("content-type", "text/html"); res.end(`<html><body style="font-family:sans-serif;background:#fff3cd"><h1>Preview server works</h1><p>${new Date().toISOString()}</p></body></html>`) }).listen(5173, "127.0.0.1")
+
+const step = async (name, fn) => { try { await fn() } catch (e) { log(`STEP FAILED ${name}: ${String(e.message).slice(0, 200)}`) } }
+const clickText = async (label, opts = {}) => { const t = page.getByText(label, { exact: opts.exact ?? false }).first(); await t.click({ timeout: opts.timeout ?? 6000 }) }
+
+// open a session by sending one short prompt with the free model
+await step("send first prompt", async () => {
+  const box = page.locator('[contenteditable="true"], textarea').first()
+  await box.click({ timeout: 8000 })
+  await page.keyboard.type("Reply with the single word: ready", { delay: 20 })
+  await shot("typed-prompt")
+  await page.keyboard.press("Enter")
+  for (let i = 0; i < 40; i++) {
+    await sleep(3000)
+    if (await page.locator('[data-component="studio-open"]').count()) break
   }
-}
+  await sleep(5000)
+  await shot("after-first-prompt")
+})
 
-const studio = page.locator('[data-component="studio-open"]')
-if (await studio.count()) {
-  log("Studio button found")
-  await studio.first().click({ timeout: 5000 }).catch((e) => log(`studio click failed: ${e.message.slice(0, 120)}`))
-  await sleep(2000)
-  await shot("studio-preview-tab")
-  for (const id of ["team", "flutter"]) {
-    await page.locator(`[data-component="studio-tab-${id}"]`).click({ timeout: 5000 }).catch((e) => log(`tab ${id} failed: ${e.message.slice(0, 120)}`))
-    await sleep(800)
-    await shot(`studio-${id}-tab`)
+const has = async (sel) => (await page.locator(sel).count()) > 0
+log(`session buttons: studio=${await has('[data-component="studio-open"]')} routing=${await has('[data-component="auto-routing-switch"]')} review=${await has('[data-component="auto-review-switch"]')} sync=${await has('[data-component="github-sync"]')} pull=${await has('[data-component="github-pull"]')}`)
+
+await step("cost pill", async () => { await shot("cost-pill-and-bar") })
+
+await step("auto review toggle", async () => {
+  const b = page.locator('[data-component="auto-review-switch"]')
+  log("review before: " + (await b.innerText()))
+  await b.click({ timeout: 5000 })
+  log("review after: " + (await b.innerText()))
+  await shot("auto-review-on")
+})
+
+await step("routing toggle", async () => {
+  const b = page.locator('[data-component="auto-routing-switch"]')
+  log("routing before: " + (await b.innerText()))
+  await b.click({ timeout: 5000 })
+  log("routing after: " + (await b.innerText()))
+  await shot("routing-on")
+  await b.click({ timeout: 5000 })
+})
+
+await step("studio", async () => {
+  await page.locator('[data-component="studio-open"]').click({ timeout: 6000 })
+  await sleep(1500)
+  await shot("studio-open")
+  await page.locator('[data-component="studio-preview-address"]').fill("5173")
+  await page.keyboard.press("Enter")
+  await sleep(4000)
+  await shot("studio-live-preview-5173")
+  const frame = page.frameLocator('[data-component="studio-preview-frame"]')
+  log("preview frame text: " + (await frame.locator("body").innerText({ timeout: 5000 }).catch((e) => "ERR " + e.message.slice(0, 100))))
+  await page.getByText("Auto refresh: off").click({ timeout: 4000 }).catch(() => {})
+  await sleep(4500)
+  await shot("studio-auto-refresh")
+  await page.locator('[data-component="studio-tab-team"]').click({ timeout: 5000 })
+  await page.locator('[data-component="studio-team-goal"]').fill("add a settings page with dark mode")
+  await shot("studio-team")
+  await page.locator('[data-component="studio-tab-flutter"]').click({ timeout: 5000 })
+  await shot("studio-flutter")
+  await page.getByText("Check Flutter").click({ timeout: 5000 })
+  await sleep(8000)
+  await shot("after-check-flutter-shell-output")
+})
+
+await step("sync button", async () => {
+  await page.locator('[data-component="github-sync"]').click({ timeout: 5000 })
+  await sleep(8000)
+  await shot("after-sync-click")
+})
+
+await step("agent picker: plan and advisor", async () => {
+  await page.keyboard.press("Escape")
+  await clickText("Build", { exact: true })
+  await sleep(1000)
+  await shot("agent-menu")
+  const names = await page.evaluate(() => [...document.querySelectorAll('[role=option],[role=menuitem],[role=menuitemradio]')].map((e) => e.innerText.trim().replace(/\s+/g, " ")).slice(0, 20))
+  log("agent menu items: " + names.join(" ; "))
+  await clickText("Advisor", { exact: true })
+  await sleep(1500)
+  await shot("advisor-selected")
+})
+
+await step("slash commands", async () => {
+  const box = page.locator('[contenteditable="true"], textarea').first()
+  await box.click({ timeout: 5000 })
+  await page.keyboard.type("/", { delay: 30 })
+  await sleep(1500)
+  await shot("slash-menu")
+  await page.keyboard.type("approve", { delay: 30 })
+  await sleep(1000)
+  await shot("slash-approve")
+  await page.keyboard.press("Escape")
+})
+
+await step("settings", async () => {
+  await page.keyboard.press("Control+,")
+  await sleep(2500)
+  await shot("settings-shortcut")
+  const names = await page.evaluate(() => [...document.querySelectorAll("button,[role=tab],a")].map((e) => e.innerText.trim().replace(/\s+/g, " ")).filter(Boolean).slice(0, 80))
+  log("settings buttons: " + names.join(" ; "))
+  for (const label of ["Prompts", "Design (Stitch)", "Providers", "Models"]) {
+    await step(`settings ${label}`, async () => { await clickText(label, { timeout: 4000 }); await sleep(1500); await shot(`settings-${label.replace(/\W+/g, "")}`) })
   }
-} else log("Studio button NOT visible in this view")
-
-for (const sel of ['[data-component="auto-routing-switch"]', '[data-component="auto-review-switch"]', '[data-component="github-sync"]']) log(`${sel}: ${await page.locator(sel).count()}`)
+})
 
 log(`console/page errors (${errors.length}):\n${errors.slice(0, 25).join("\n")}`)
 const crash = path.join(process.env.APPDATA || "", "AI Code Studio", "logs", "crash.log")
