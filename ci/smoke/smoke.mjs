@@ -237,8 +237,9 @@ for (const dir of [path.join(process.env.APPDATA || "", "AI Code Studio", "logs"
 }
 await step("in-app update", async () => {
   await page.keyboard.press("Escape")
-  const ub = page.getByRole("button", { name: /^Update$/ }).first()
-  const present = await ub.count()
+  const ub = page.locator("button, [role=button]").filter({ hasText: /^\s*Update\s*$/ }).first()
+  let present = await ub.count()
+  if (!present) { await page.getByText("Back to app").first().click({ timeout: 3000 }).catch(() => {}); await sleep(1500); present = await ub.count() }
   log("update button present: " + present)
   if (!present) return
   await shot("update-available")
