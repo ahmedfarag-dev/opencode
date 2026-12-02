@@ -245,7 +245,8 @@ export function getConfig() {
         productName: "AI Code Studio",
         publish: {
           provider: "generic",
-          url: "https://opencode.ai/update/api/dev/desktop/opencode/",
+          // GitHub serves the newest non-prerelease build's latest.yml and installer under this stable path.
+          url: "https://github.com/ahmedfarag-dev/opencode/releases/latest/download/",
           channel: "latest",
         },
         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },

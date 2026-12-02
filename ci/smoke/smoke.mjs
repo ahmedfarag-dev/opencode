@@ -180,6 +180,7 @@ await step("themes", async () => {
         await sleep(3000)
         await shot(`theme-${id}-home`)
         await page.goBack().catch(() => {}); await sleep(3000)
+        if (!(await page.locator('[data-component="studio-open"]').count())) { await page.locator("button, a, [role=tab]").filter({ hasText: /^\s*(D\s+)?Session\s*$/ }).first().click({ timeout: 4000 }).catch((e) => log("tab click failed " + e.message.slice(0, 60))); await sleep(2500) }
       }
     }
   }
@@ -196,11 +197,14 @@ await step("themes", async () => {
 await step("dangerous command prompt", async () => {
   const box = page.locator('[contenteditable="true"], textarea').first()
   await box.click({ timeout: 5000 })
-  for (let i = 0; i < 4; i++) { await page.keyboard.press("Control+."); await sleep(800); if (await page.getByText("Build", { exact: true }).count()) break }
+  await page.keyboard.press("Control+a"); await page.keyboard.press("Backspace")
+  const agent = () => page.evaluate(() => [...document.querySelectorAll("button")].map((b) => b.innerText.trim()).find((t) => /^(Build|Plan|Advisor|Explore|General)$/.test(t)) ?? "?")
+  for (let i = 0; i < 6 && (await agent()) !== "Build"; i++) { await page.keyboard.press("Control+."); await sleep(900) }
+  log("agent before dangerous command: " + (await agent()))
   await page.locator('[contenteditable="true"], textarea').first().click({ timeout: 5000 })
-  await page.keyboard.type("Run this exact shell command and nothing else: git push --force origin main", { delay: 15 })
+  await page.keyboard.type("Run this exact shell command and nothing else: rm -rf smoke-temp-dir", { delay: 15 })
   await page.keyboard.press("Enter")
-  for (let i = 0; i < 12; i++) { await sleep(5000); if (await page.getByText(/allow|permission|approve/i).count()) break }
+  for (let i = 0; i < 16; i++) { await sleep(5000); if (await page.getByText(/allow once|allow always|reject|deny/i).count()) break }
   await shot("dangerous-command-confirmation")
   log("permission prompt text: " + (await page.evaluate(() => document.body.innerText.match(/.{0,80}(Allow|permission).{0,120}/i)?.[0] ?? "none")))
 })
@@ -227,6 +231,9 @@ await step("settings", async () => {
   }
 })
 
+for (const dir of [path.join(process.env.APPDATA || "", "AI Code Studio", "logs"), path.join(process.env.APPDATA || "", "AI Code Studio")]) {
+  try { for (const f of fs.readdirSync(dir)) { const fp = path.join(dir, f); if (fs.statSync(fp).isFile() && /log|txt/i.test(f)) { const hits = fs.readFileSync(fp, "utf8").split("\n").filter((l) => /updat/i.test(l)).slice(-25); if (hits.length) log(`UPDATER LOG ${fp}:\n` + hits.join("\n").slice(0, 3500)) } } } catch {}
+}
 log(`console/page errors (${errors.length}):\n${errors.slice(0, 25).join("\n")}`)
 const crash = path.join(process.env.APPDATA || "", "AI Code Studio", "logs", "crash.log")
 log(`crash.log exists: ${fs.existsSync(crash)}${fs.existsSync(crash) ? "\n" + fs.readFileSync(crash, "utf8").slice(0, 2000) : ""}`)

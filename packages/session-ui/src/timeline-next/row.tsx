@@ -461,7 +461,10 @@ export function createNextTimelineRowRenderer(input: {
             onToolOpenChange={(id, open) => input.disclosure.set(`${row().group.key}:tool:${id}`, open)}
             fileOpen={(path) => input.disclosure.value(`patch:${path}`) ?? diffOpens(input.timelineDetail())}
             onFileOpenChange={(path, open) => input.disclosure.set(`patch:${path}`, open)}
-            open={input.disclosure.value(key()) ?? parts().some((part) => (part as { name?: string }).name === "shell")}
+            open={
+              input.disclosure.value(key()) ??
+              parts().some((part) => /shell|bash|exec/i.test(String((part as { name?: string }).name ?? "")))
+            }
             onOpenChange={(open) => input.disclosure.set(key(), open)}
             onSizeChange={onSizeChange}
             onRevealShell={input.revealPart}
