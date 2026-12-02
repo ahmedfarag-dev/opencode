@@ -45,6 +45,7 @@ jobs:
         env:
           OPENCODE_CHANNEL: dev
           OPENCODE_TARGET: windows-x64
+          OPENCODE_VERSION: 3.0.${{ github.run_number }}
         run: bun run pack
       - name: Collect outputs
         shell: bash
@@ -60,9 +61,13 @@ jobs:
           OPENCODE_CHANNEL: dev
           OPENCODE_TARGET: windows-x64
           OPENCODE_DESKTOP_APP: ${{ runner.temp }}/app
+          OPENCODE_VERSION: 3.0.${{ github.run_number }}
         run: |
           bun run pack
           find "$GITHUB_WORKSPACE/dist" "$GITHUB_WORKSPACE/packages/desktop/dist" -maxdepth 3 -name "*.exe" -not -path "*unpacked*" -not -path "*/app/*" -exec cp {} "$GITHUB_WORKSPACE/out/" \;
+          cp "$GITHUB_WORKSPACE/packages/desktop/dist/latest.yml" "$GITHUB_WORKSPACE/out/" || echo "no latest.yml produced"
+          cp "$GITHUB_WORKSPACE/packages/desktop/dist/"*.blockmap "$GITHUB_WORKSPACE/out/" || echo "no blockmap produced"
+          cat "$GITHUB_WORKSPACE/out/latest.yml" || true
       - name: Publish release
         shell: bash
         env:
