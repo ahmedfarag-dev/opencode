@@ -459,7 +459,7 @@ export function createSessionTimelineRowRenderer(input: {
             reasoningOpen={(id) => input.disclosure.value(id)}
             onReasoningOpenChange={(id, open) => input.disclosure.set(id, open)}
             toolDefaultOpen={(tool) =>
-              input.timelineDetail || tool.name === "execute" ? contentDefaultOpen(tool) : false
+              input.timelineDetail || tool.name === "execute" ? contentDefaultOpen(tool) : tool.name === "shell"
             }
             toolOpen={(id) => input.disclosure.value(`${row().group.key}:tool:${id}`)}
             onToolOpenChange={(id, open) => input.disclosure.set(`${row().group.key}:tool:${id}`, open)}
@@ -467,7 +467,12 @@ export function createSessionTimelineRowRenderer(input: {
               input.disclosure.value(`patch:${path}`) ?? (!!input.timelineDetail && diffOpens(input.timelineDetail()))
             }
             onFileOpenChange={(path, open) => input.disclosure.set(`patch:${path}`, open)}
-            open={input.disclosure.value(key()) === true}
+            open={
+              input.disclosure.value(key()) ??
+              parts().some(
+                (part) => part.type === "shell" || (part.type === "tool" && /shell|bash|exec/i.test(part.name)),
+              )
+            }
             busy={
               phase(row().userMessageID).live &&
               input.projection.lastAssistantGroupKey().get(row().userMessageID) === row().group.key
