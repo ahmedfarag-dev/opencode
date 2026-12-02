@@ -1,0 +1,49 @@
+name: smoke-test
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to test
+        default: build-15
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download and unzip the release
+        shell: pwsh
+        run: |
+          curl.exe -L -o app.zip "https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/app-portable-win-x64.zip"
+          Expand-Archive app.zip -DestinationPath app
+          Get-ChildItem app | Select-Object -First 5
+      - name: Install playwright-core (driver only, no browser download)
+        run: npm i --no-save playwright-core
+      - name: Install ffmpeg and start the screen recording
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress | Out-Null
+          New-Item -ItemType Directory -Force smoke-out | Out-Null
+          Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','8','-i','desktop','-vf','scale=1280:-2','-c:v','libx264','-preset','veryfast','-crf','32','-pix_fmt','yuv420p','-movflags','+frag_keyframe+empty_moov','-t','420','smoke-out\\session.mp4' -RedirectStandardError smoke-out\\ffmpeg.log -NoNewWindow
+          Start-Sleep -Seconds 5
+      - name: Run the smoke test
+        shell: pwsh
+        env:
+          APP_DIR: ${{ github.workspace }}\app
+          OUT_DIR: ${{ github.workspace }}\smoke-out
+        run: node ci/smoke/smoke.mjs
+      - name: Stop the recording
+        if: always()
+        shell: pwsh
+        run: |
+          Stop-Process -Name ffmpeg -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          Get-ChildItem smoke-out | Select-Object Name,Length
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-out
+          path: smoke-out
