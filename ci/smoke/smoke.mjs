@@ -139,7 +139,7 @@ await step("sync button", async () => {
 
 await step("agent picker: plan and advisor", async () => {
   await page.keyboard.press("Escape")
-  await clickText("Build", { exact: true })
+  await page.getByRole("button", { name: "Build", exact: true }).last().click({ timeout: 6000 })
   await sleep(1000)
   await shot("agent-menu")
   const names = await page.evaluate(() => [...document.querySelectorAll('[role=option],[role=menuitem],[role=menuitemradio]')].map((e) => e.innerText.trim().replace(/\s+/g, " ")).slice(0, 20))
@@ -168,7 +168,18 @@ await step("settings", async () => {
   const names = await page.evaluate(() => [...document.querySelectorAll("button,[role=tab],a")].map((e) => e.innerText.trim().replace(/\s+/g, " ")).filter(Boolean).slice(0, 80))
   log("settings buttons: " + names.join(" ; "))
   for (const label of ["Prompts", "Design (Stitch)", "Providers", "Models"]) {
-    await step(`settings ${label}`, async () => { await clickText(label, { timeout: 4000 }); await sleep(1500); await shot(`settings-${label.replace(/\W+/g, "")}`) })
+    await step(`settings ${label}`, async () => {
+      await clickText(label, { timeout: 4000 }); await sleep(1500); await shot(`settings-${label.replace(/\W+/g, "")}`)
+      if (label === "Providers") {
+        await page.getByText("Add custom provider").first().click({ timeout: 5000 }); await sleep(1500); await shot("custom-provider-dialog")
+        log("dialog text: " + (await page.evaluate(() => document.querySelector("[role=dialog]")?.innerText?.slice(0, 600) ?? "none")))
+        await page.keyboard.press("Escape"); await sleep(800)
+      }
+      if (label === "Prompts") {
+        const names = await page.evaluate(() => [...document.querySelectorAll("button")].map((e) => e.innerText.trim()).filter(Boolean))
+        log("prompts buttons: " + names.join(" ; "))
+      }
+    })
   }
 })
 
