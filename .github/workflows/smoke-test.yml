@@ -23,7 +23,14 @@ jobs:
           curl.exe -L -o app.zip "https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/app-portable-win-x64.zip"
           Expand-Archive app.zip -DestinationPath app
       - name: Install playwright-core (driver only, no browser download)
-        run: npm i --no-save playwright-core
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pw | Out-Null
+          Copy-Item ci/smoke/smoke.mjs pw/smoke.mjs
+          Push-Location pw
+          npm init -y | Out-Null
+          npm i playwright-core
+          Pop-Location
       - name: Start the screen recording
         continue-on-error: true
         shell: pwsh
@@ -45,7 +52,7 @@ jobs:
         env:
           APP_DIR: ${{ github.workspace }}\app
           OUT_DIR: ${{ github.workspace }}\smoke-out
-        run: node ci/smoke/smoke.mjs
+        run: node pw/smoke.mjs
       - name: Stop the recording
         if: always()
         shell: pwsh
