@@ -48,6 +48,7 @@ import { sessionUsage } from "./usage"
 import { AUTO_REVIEW_TEXT, needsAutoReview } from "./auto-review"
 import { createAutoReviewSwitch } from "./auto-review-switch"
 import { routing } from "@/composer/routing"
+import { StudioDialog } from "./studio-dialog"
 import { githubSyncCommand, type GithubSyncKind } from "./github-sync"
 import { SessionMessage } from "@opencode/schema/session-message"
 import { sessionTodos, todoFinished } from "./todos"
@@ -446,6 +447,8 @@ export function ActiveSessionComposerRegion(props: {
   const data = useData()
   const server = useServerSDK()
   const language = useLanguage()
+  const dialog = useDialog()
+  const local = useLocal()
   const openRoute = useOpenSessionRoute()
 
   // Only the server's LocationNotFoundError for the session's own Location replaces the composer.
@@ -533,6 +536,61 @@ export function ActiveSessionComposerRegion(props: {
           description: errorMessage(error, language.t("common.requestFailed")),
         }),
       )
+  }
+
+  const openStudio = () => {
+    const sessionID = props.session.identity.params.id
+
+    if (!sessionID) return
+    const fail = (error: unknown) =>
+      showToast({
+        title: language.t("common.requestFailed"),
+        description: errorMessage(error, language.t("common.requestFailed")),
+      })
+
+    void dialog.show(() => (
+      <StudioDialog
+        actions={{
+          prompt: (text) => {
+            const last = props.session.history.messages().findLast((message) => message.type === "assistant")
+
+            void data.session
+              .prompt({
+                id: SessionMessage.ID.create(),
+                sessionID,
+                delivery: "steer",
+                text,
+                files: [],
+                agents: [],
+                skills: [],
+                metadata: {
+                  displayText: text,
+                  comments: [],
+                  attachments: [],
+                  ...(last?.type === "assistant"
+                    ? {
+                        agent: last.agent,
+                        model: { modelID: last.model.id, providerID: last.model.providerID },
+                      }
+                    : {}),
+                },
+              })
+              .catch(fail)
+          },
+          shell: (command) => {
+            void server.api.session.shell({ sessionID, id: SessionMessage.ID.create(), command }).catch(fail)
+          },
+          assistantTexts: () =>
+            props.session.history
+              .messages()
+              .flatMap((message) =>
+                message.type === "assistant"
+                  ? message.content.flatMap((item) => (item.type === "text" ? [item.text] : []))
+                  : [],
+              ),
+        }}
+      />
+    ))
   }
 
   let reviewedFor: string | undefined
@@ -738,6 +796,22 @@ export function ActiveSessionComposerRegion(props: {
               {routing.config().enabled
                 ? language.t("session.autoRouting.on", { model: routing.config().cheap?.modelID ?? "" })
                 : language.t("session.autoRouting.off")}
+            </button>
+            <button
+              type="button"
+              data-component="studio-open"
+              onClick={openStudio}
+              title="Live preview, design/code/test team, Flutter and APK"
+              style={{
+                "font-size": "12px",
+                padding: "2px 10px",
+                color: "var(--text-strong)",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              Studio
             </button>
             <button
               type="button"
