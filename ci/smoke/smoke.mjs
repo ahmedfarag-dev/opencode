@@ -235,6 +235,58 @@ await step("settings", async () => {
 for (const dir of [path.join(process.env.APPDATA || "", "AI Code Studio", "logs"), path.join(process.env.APPDATA || "", "AI Code Studio")]) {
   try { for (const f of fs.readdirSync(dir)) { const fp = path.join(dir, f); if (fs.statSync(fp).isFile() && /log|txt/i.test(f)) { const hits = fs.readFileSync(fp, "utf8").split("\n").filter((l) => /updat/i.test(l)).slice(-25); if (hits.length) log(`UPDATER LOG ${fp}:\n` + hits.join("\n").slice(0, 3500)) } } } catch {}
 }
+await step("animated background", async () => {
+  const dir = path.join(out, "bgmedia"); fs.mkdirSync(dir, { recursive: true })
+  const src = ["-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=15", "-t", "3"]
+  const makers = {
+    "mp4": [...src, "-c:v", "libx264", "-pix_fmt", "yuv420p", path.join(dir, "t.mp4")],
+    "webm": [...src, "-c:v", "libvpx-vp9", "-b:v", "300k", path.join(dir, "t.webm")],
+    "gif": [...src, path.join(dir, "t.gif")],
+    "webp": [...src, "-c:v", "libwebp", "-loop", "0", path.join(dir, "t.webp")],
+    "apng": [...src, "-f", "apng", "-plays", "0", path.join(dir, "t.apng")],
+  }
+  for (const [k, args] of Object.entries(makers)) { const r = spawnSync("ffmpeg", args, { encoding: "utf8" }); log(`bg make ${k}: exit ${r.status} size ${fs.existsSync(args.at(-1)) ? fs.statSync(args.at(-1)).size : 0}`) }
+  await page.keyboard.press("Control+,"); await sleep(1500)
+  await clickText("Appearance", { timeout: 5000 }).catch(() => {}); await sleep(1500)
+  const input = page.locator('input[data-action="bg-file"]').first()
+  log("bg file input present: " + (await input.count()))
+  for (const k of ["mp4", "webm", "gif", "webp", "apng"]) {
+    const f = path.join(dir, "t." + k)
+    if (!fs.existsSync(f) || fs.statSync(f).size === 0) { log(`bg ${k}: skipped (file not made)`); continue }
+    await input.setInputFiles(f); await sleep(2500)
+    const info = await page.evaluate(async () => {
+      const el = document.querySelector("#aics-animated-background [data-aics-bg-media]")
+      if (!el) return "no media element"
+      const cs = getComputedStyle(el.parentElement)
+      if (el.tagName === "VIDEO") { const a = el.currentTime; await new Promise((r) => setTimeout(r, 1200)); return `video ${el.videoWidth}x${el.videoHeight} t ${a.toFixed(2)}->${el.currentTime.toFixed(2)} paused=${el.paused} blend=${cs.mixBlendMode} opacity=${cs.opacity}` }
+      return `img ${el.naturalWidth}x${el.naturalHeight} complete=${el.complete} blend=${cs.mixBlendMode} opacity=${cs.opacity}`
+    })
+    log(`bg ${k}: ${info}`)
+    await shot("bg-settings-" + k)
+    await page.keyboard.press("Escape"); await sleep(600)
+    await shot("bg-app-" + k)
+    await page.keyboard.press("Control+,"); await sleep(1200)
+    await clickText("Appearance", { timeout: 4000 }).catch(() => {}); await sleep(800)
+  }
+  await input.setInputFiles(path.join(dir, "t.mp4")).catch(() => {}); await sleep(1500)
+  await page.locator('input[data-action="bg-opacity"]').first().fill("70").catch((e) => log("opacity fill failed " + String(e.message).slice(0, 80)))
+  await sleep(500); await shot("bg-opacity-70")
+  await page.locator('input[data-action="bg-paused"]').first().check().catch(() => {})
+  await sleep(800)
+  log("bg paused video: " + (await page.evaluate(() => document.querySelector("#aics-animated-background video")?.paused)))
+  await page.locator('input[data-action="bg-paused"]').first().uncheck().catch(() => {})
+  await page.keyboard.press("Escape"); await sleep(500)
+  // persistence: reload the page and check the background comes back
+  await page.reload().catch(() => {}); await sleep(6000)
+  log("bg after reload: " + (await page.evaluate(() => { const v = document.querySelector("#aics-animated-background video"); return v ? `video ${v.videoWidth}x${v.videoHeight} t=${v.currentTime.toFixed(2)}` : "none" })))
+  await shot("bg-after-reload")
+  await page.keyboard.press("Control+,"); await sleep(1200); await clickText("Appearance", { timeout: 4000 }).catch(() => {}); await sleep(800)
+  await page.locator('button[data-action="bg-remove"]').first().click({ timeout: 4000 }).catch((e) => log("remove click failed"))
+  await sleep(800)
+  log("bg after remove: " + (await page.evaluate(() => document.querySelector("#aics-animated-background [data-aics-bg-media]") ? "still there" : "gone")))
+  await page.keyboard.press("Escape"); await sleep(500)
+})
+
 await step("in-app update", async () => {
   await page.keyboard.press("Escape")
   const ub = page.locator("button, [role=button]").filter({ hasText: /^\s*Update\s*$/ }).first()

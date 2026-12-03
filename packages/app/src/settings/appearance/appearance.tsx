@@ -6,6 +6,7 @@ import { ExternalLink } from "@/runtime/platform/external-link"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
 import { createAppearanceSettingsController, type AppearanceSettingsController } from "@/settings/general/controllers"
+import { AnimatedBackgroundSetting } from "./animated-background-settings"
 import "@/settings/settings.css"
 
 const schemeOptions: ("system" | "light" | "dark")[] = ["system", "light", "dark"]
@@ -130,6 +131,8 @@ export const SettingsAppearance: Component = () => {
                 onSelect={appearance.theme.select}
               />
             </SettingsRow>
+
+            <AnimatedBackgroundSetting />
 
             <FontSetting kind="ui" fonts={appearance.fonts} />
             <FontSetting kind="code" fonts={appearance.fonts} />

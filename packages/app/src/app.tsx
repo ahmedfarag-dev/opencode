@@ -30,6 +30,7 @@ import { SettingsProvider } from "@/settings/model"
 import { TabsProvider } from "@/shell/tabs/tabs"
 import { ErrorPage } from "@/shell/errors/error"
 import { AppRoutes, File, preloadRoute } from "@/shell/routes/routes"
+import { startAnimatedBackground } from "@/settings/appearance/animated-background"
 import { PluginRoot } from "@/runtime/plugin/root"
 import { baseRouter } from "@/runtime/platform/base-path-router"
 
@@ -140,3 +141,5 @@ export function AppInterface(props: {
     </ServersProvider>
   )
 }
+
+void startAnimatedBackground()
